@@ -1,4 +1,4 @@
-"""Unit tests for skills/ingest/scripts/fetch_issues.py."""
+"""Unit tests for skills/ingest/scripts/fetch_issues.py (lossless v2)."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ def _make_issue(
     *,
     title: str | None = None,
     body: str = "Body text",
+    author: str | None = "reporter",
     issue_type: str | None = None,
     labels: list[str] | None = None,
     linked_branches: list[str] | None = None,
@@ -45,6 +46,7 @@ def _make_issue(
         "createdAt": "2026-12-28T00:00:00Z",
         "updatedAt": "2026-12-28T00:00:00Z",
         "body": body,
+        "author": {"login": author} if author is not None else None,
         "issueType": {"name": issue_type} if issue_type else None,
         "labels": {"nodes": [{"name": lbl} for lbl in (labels or ["factory"])]},
         "comments": {
@@ -117,7 +119,7 @@ class TestRepoParsingAndDetection(unittest.TestCase):
             self.assertIn("--repo", str(ctx.exception))
 
 
-class TestNormalizationAndFiltering(unittest.TestCase):
+class TestNormalizationLossless(unittest.TestCase):
     def test_resolve_issue_type_precedence(self) -> None:
         self.assertEqual(
             fetch_issues.resolve_issue_type(
@@ -195,9 +197,29 @@ class TestNormalizationAndFiltering(unittest.TestCase):
         self.assertEqual(dev[0]["name"], "fix/42")
         self.assertEqual([d["number"] for d in dev[1:]], [99, 100])
 
-    def test_build_payload_skips_linked_and_respects_include_linked(self) -> None:
-        clean_issue = _make_issue(1, title="[Bug]: Clean")
-        branch_issue = _make_issue(2, title="[Bug]: Branched", linked_branches=["fix/issue-2"])
+    def test_build_payload_is_lossless_and_preserves_author_labels_association(self) -> None:
+        clean_issue = _make_issue(
+            1,
+            title="[Bug]: Clean",
+            author="alice",
+            labels=["factory", "needs-info"],
+            comments_total=1,
+            comments_nodes=[
+                {
+                    "author": {"login": "bob"},
+                    "authorAssociation": "COLLABORATOR",
+                    "createdAt": "2026-12-28T10:00:00Z",
+                    "url": "https://github.com/acme/demo/issues/1#issuecomment-1",
+                    "body": "Here are the repro steps.",
+                }
+            ],
+        )
+        branch_issue = _make_issue(
+            2,
+            title="[Bug]: Branched",
+            author=None,
+            linked_branches=["fix/issue-2"],
+        )
         pr_issue = _make_issue(
             3,
             title="[Feature]: With PR",
@@ -214,25 +236,18 @@ class TestNormalizationAndFiltering(unittest.TestCase):
             "acme",
             "demo",
             [clean_issue, branch_issue, pr_issue],
-            filters={"state": "OPEN", "label": "factory", "sort": "desc", "include_linked": False},
+            filters={"state": "OPEN", "label": "factory", "sort": "asc"},
             pagination={"limit": 10, "page_size": 10, "cursor": None, "has_next_page": False, "end_cursor": None},
         )
-        self.assertEqual(payload["summary"], {"total_matched": 3, "skipped_linked": 2, "eligible": 1})
-        self.assertEqual([i["number"] for i in payload["issues"]], [1])
-        self.assertEqual([s["number"] for s in payload["skipped"]], [2, 3])
-        self.assertIn("branch:fix/issue-2", payload["skipped"][0]["reason"])
-        self.assertIn("PR #55 (OPEN)", payload["skipped"][1]["reason"])
-
-        included = fetch_issues.build_payload(
-            "acme",
-            "demo",
-            [clean_issue, branch_issue, pr_issue],
-            filters={"state": "OPEN", "label": "factory", "sort": "desc", "include_linked": True},
-            pagination={"limit": 10, "page_size": 10, "cursor": None, "has_next_page": False, "end_cursor": None},
-            include_linked=True,
-        )
-        self.assertEqual(included["summary"], {"total_matched": 3, "skipped_linked": 0, "eligible": 3})
-        self.assertEqual(included["skipped"], [])
+        self.assertNotIn("skipped", payload)
+        self.assertEqual(payload["summary"], {"total_matched": 3})
+        self.assertEqual([i["number"] for i in payload["issues"]], [1, 2, 3])
+        self.assertEqual(payload["issues"][0]["issue_author"], "alice")
+        self.assertEqual(payload["issues"][0]["labels"], ["factory", "needs-info"])
+        self.assertEqual(payload["issues"][0]["comments"][0]["author_association"], "COLLABORATOR")
+        self.assertEqual(payload["issues"][1]["issue_author"], "ghost")
+        self.assertEqual(payload["issues"][1]["issue_development"], [{"kind": "Branch", "name": "fix/issue-2"}])
+        self.assertEqual(payload["issues"][2]["issue_development"][0]["number"], 55)
 
 
 class TestPagination(unittest.TestCase):
@@ -322,11 +337,11 @@ class TestPagination(unittest.TestCase):
 
     def test_comment_pagination_collects_over_100_comments(self) -> None:
         page1_comments = [
-            {"author": {"login": "alice"}, "createdAt": "2026-12-01T00:00:00Z", "url": "", "body": f"c{i}"}
+            {"author": {"login": "alice"}, "authorAssociation": "NONE", "createdAt": "2026-12-01T00:00:00Z", "url": "", "body": f"c{i}"}
             for i in range(100)
         ]
         page2_comments = [
-            {"author": {"login": "bob"}, "createdAt": "2026-12-02T00:00:00Z", "url": "", "body": f"c{i}"}
+            {"author": {"login": "bob"}, "authorAssociation": "MEMBER", "createdAt": "2026-12-02T00:00:00Z", "url": "", "body": f"c{i}"}
             for i in range(100, 125)
         ]
 
@@ -367,10 +382,11 @@ class TestPagination(unittest.TestCase):
         nodes, _ = fetch_issues.fetch_issues("acme", "demo", graphql_runner=fake_runner)
         self.assertEqual(len(nodes[0]["comments"]["nodes"]), 125)
         self.assertEqual(nodes[0]["comments"]["totalCount"], 125)
+        self.assertEqual(nodes[0]["comments"]["nodes"][-1]["authorAssociation"], "MEMBER")
 
 
 class TestMarkdownRendering(unittest.TestCase):
-    def test_render_markdown_dynamic_fence_and_sections(self) -> None:
+    def test_render_markdown_dynamic_fence_and_no_skipped_section(self) -> None:
         issue = _make_issue(
             39,
             title="[Bug]: Expired session",
@@ -379,55 +395,47 @@ class TestMarkdownRendering(unittest.TestCase):
             comments_nodes=[
                 {
                     "author": {"login": "alice"},
+                    "authorAssociation": "NONE",
                     "createdAt": "2026-12-28T10:00:00Z",
                     "url": "https://github.com/acme/demo/issues/39#issuecomment-1",
                     "body": "Confirmed on 0.2.1.\nMore details.",
                 }
             ],
         )
-        skipped_issue = _make_issue(41, title="[Bug]: Already started", linked_branches=["fix/41"])
+        linked_issue = _make_issue(41, title="[Bug]: Already started", linked_branches=["fix/41"])
         payload = fetch_issues.build_payload(
             "acme",
             "demo",
-            [issue, skipped_issue],
-            filters={"state": "OPEN", "label": "factory", "sort": "desc", "include_linked": False},
+            [issue, linked_issue],
+            filters={"state": "OPEN", "label": "factory", "sort": "asc"},
             pagination={"limit": 10, "page_size": 10, "cursor": None, "has_next_page": True, "end_cursor": "abc123"},
         )
         md = fetch_issues.render_markdown(payload)
         self.assertIn("## Summary", md)
         self.assertIn("- Total matched: 2 issues", md)
-        self.assertIn("- Skipped (Linked PR/Branch): 1 issue", md)
-        self.assertIn("- Eligible: 1 issue", md)
+        self.assertNotIn("Skipped (Linked PR/Branch)", md)
+        self.assertNotIn("Eligible:", md)
+        self.assertNotIn("## Skipped", md)
         self.assertIn("`abc123`", md)
         self.assertIn("## Issues", md)
-        for field in [
-            "Issue number: #39",
-            "Issue title: [Bug]: Expired session",
-            "Issue URL: https://github.com/acme/demo/issues/39",
-            "Issue type: Bug",
-            "Issue body:",
-            "Issue mention: None",
-            "Issue development: None",
-            "Total issue comment: 1",
-            "Summary issue comment:",
-        ]:
-            self.assertIn(field, md)
+        self.assertIn("Issue number: #39", md)
+        self.assertIn("Issue number: #41", md)
+        self.assertIn("Issue development: branch:fix/41", md)
         self.assertIn("````markdown\nLogs:\n```\nline 1\n```\nEnd.\n````", md)
         self.assertIn("@alice (2026-12-28): Confirmed on 0.2.1.", md)
-        self.assertIn("## Skipped", md)
-        self.assertIn("- #41 — [Bug]: Already started (https://github.com/acme/demo/issues/41) | Reason: Linked PR/Branch (branch:fix/41)", md)
 
-    def test_render_markdown_empty_sections(self) -> None:
+    def test_render_markdown_empty_issues(self) -> None:
         payload = fetch_issues.build_payload(
             "acme",
             "demo",
             [],
-            filters={"state": "OPEN", "label": "factory", "sort": "desc", "include_linked": False},
+            filters={"state": "OPEN", "label": "factory", "sort": "asc"},
             pagination={"limit": 10, "page_size": 10, "cursor": None, "has_next_page": False, "end_cursor": None},
         )
         md = fetch_issues.render_markdown(payload)
+        self.assertIn("- Total matched: 0 issues", md)
         self.assertIn("## Issues\n\nNone", md)
-        self.assertIn("## Skipped\n\nNone", md)
+        self.assertNotIn("## Skipped", md)
 
 
 if __name__ == "__main__":

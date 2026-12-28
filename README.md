@@ -12,9 +12,16 @@ software-factory/
 │   └── AGENTS.md                      # Always-on plugin rules
 ├── skills/
 │   ├── ingest/
+│   │   ├── AGENT-BRIEF.md             # Harness-neutral read-only subagent brief
 │   │   ├── SKILL.md                   # GitHub issue intake & filtering skill
 │   │   └── scripts/
 │   │       └── fetch_issues.py        # Deterministic GraphQL fetcher (JSON/Markdown)
+│   ├── intake/
+│   │   ├── AGENT-BRIEF.md             # Harness-neutral intake analyst brief
+│   │   ├── SKILL.md                   # Verification, dispositions, NEEDS-INFO & handoff skill
+│   │   └── scripts/
+│   │       ├── needs_info_action.py   # NEEDS-INFO marker, reply check & comment/label helper
+│   │       └── render_intake.py       # Intake v2 JSON validator, Markdown renderer & handoff writer
 │   └── scaffold-feature/
 │       └── SKILL.md                   # Starter on-demand workflow skill
 ├── scripts/

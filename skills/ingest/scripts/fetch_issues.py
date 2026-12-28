@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Deterministic GitHub issue ingester for the software-factory plugin.
+"""Deterministic, lossless GitHub issue ingester for the software-factory plugin.
 
 Uses only the Python standard library and the authenticated `gh` CLI.
 Outputs structured JSON by default, or Markdown via `--format markdown`.
+All matching issues are returned under `issues` with full metadata intact so
+downstream `intake` handles deduplication, triage, and recommendations.
 """
 
 from __future__ import annotations
@@ -45,6 +47,9 @@ query(
         createdAt
         updatedAt
         body
+        author {
+          login
+        }
         issueType {
           name
         }
@@ -63,6 +68,7 @@ query(
             author {
               login
             }
+            authorAssociation
             createdAt
             url
             body
@@ -142,6 +148,7 @@ query($owner: String!, $repo: String!, $number: Int!, $after: String) {
           author {
             login
           }
+          authorAssociation
           createdAt
           url
           body
@@ -504,14 +511,6 @@ def extract_development(node: dict[str, Any]) -> list[dict[str, Any]]:
     return items
 
 
-def _format_dev_label(item: dict[str, Any]) -> str:
-    if item.get("kind") == "Branch":
-        return f"branch:{item.get('name', '')}"
-    state = item.get("state") or ""
-    suffix = f" ({state})" if state else ""
-    return f"PR #{item.get('number')}{suffix}"
-
-
 def _normalize_comments(comments_conn: dict[str, Any]) -> tuple[int, list[dict[str, str]]]:
     nodes = [c for c in (comments_conn.get("nodes") or []) if isinstance(c, dict)]
     total = int(comments_conn.get("totalCount") or len(nodes))
@@ -522,6 +521,7 @@ def _normalize_comments(comments_conn: dict[str, Any]) -> tuple[int, list[dict[s
         normalized.append(
             {
                 "author": author,
+                "author_association": comment.get("authorAssociation") or "NONE",
                 "created_at": comment.get("createdAt") or "",
                 "url": comment.get("url") or "",
                 "body": comment.get("body") or "",
@@ -537,32 +537,23 @@ def build_payload(
     *,
     filters: dict[str, Any],
     pagination: dict[str, Any],
-    include_linked: bool = False,
 ) -> dict[str, Any]:
-    """Build the normalized JSON output contract."""
+    """Build the normalized lossless JSON output contract."""
     issues: list[dict[str, Any]] = []
-    skipped: list[dict[str, Any]] = []
 
     for node in nodes:
         number = int(node["number"])
         title = node.get("title") or ""
         url = node.get("url") or ""
-        development = extract_development(node)
-
-        if not include_linked and development:
-            dev_labels = ", ".join(_format_dev_label(d) for d in development)
-            skipped.append(
-                {
-                    "issue_number": f"#{number}",
-                    "number": number,
-                    "issue_title": title,
-                    "issue_url": url,
-                    "reason": f"Linked PR/Branch ({dev_labels})",
-                    "issue_development": development,
-                }
-            )
-            continue
-
+        author_obj = node.get("author")
+        issue_author = (
+            (author_obj.get("login") if isinstance(author_obj, dict) else None) or "ghost"
+        )
+        labels = [
+            lbl["name"]
+            for lbl in ((node.get("labels") or {}).get("nodes") or [])
+            if isinstance(lbl, dict) and lbl.get("name")
+        ]
         total_comments, comments = _normalize_comments(node.get("comments") or {})
         issues.append(
             {
@@ -571,9 +562,11 @@ def build_payload(
                 "issue_title": title,
                 "issue_url": url,
                 "issue_type": resolve_issue_type(node),
+                "issue_author": issue_author,
+                "labels": labels,
                 "issue_body": node.get("body") or "",
                 "issue_mention": extract_mentions(node),
-                "issue_development": development,
+                "issue_development": extract_development(node),
                 "total_issue_comment": total_comments,
                 "comments": comments,
                 "summary_issue_comment": None,
@@ -585,12 +578,9 @@ def build_payload(
         "filters": filters,
         "pagination": pagination,
         "summary": {
-            "total_matched": len(nodes),
-            "skipped_linked": len(skipped),
-            "eligible": len(issues),
+            "total_matched": len(issues),
         },
         "issues": issues,
-        "skipped": skipped,
     }
 
 
@@ -648,19 +638,15 @@ def _deterministic_comment_summary(issue: dict[str, Any]) -> str:
 
 
 def render_markdown(payload: dict[str, Any]) -> str:
-    """Render the normalized JSON payload into the standard Markdown report."""
+    """Render the normalized lossless JSON payload into the standard Markdown report."""
     summary = payload.get("summary") or {}
     pagination = payload.get("pagination") or {}
     total_matched = int(summary.get("total_matched") or 0)
-    skipped_linked = int(summary.get("skipped_linked") or 0)
-    eligible = int(summary.get("eligible") or 0)
 
     lines = [
         "## Summary",
         "",
         f"- Total matched: {total_matched} {_issue_word(total_matched)}",
-        f"- Skipped (Linked PR/Branch): {skipped_linked} {_issue_word(skipped_linked)}",
-        f"- Eligible: {eligible} {_issue_word(eligible)}",
     ]
 
     if pagination.get("has_next_page") and pagination.get("end_cursor"):
@@ -703,18 +689,6 @@ def render_markdown(payload: dict[str, Any]) -> str:
                 )
             )
         lines.append("\n\n---\n\n".join(blocks))
-
-    lines.extend(["", "## Skipped", ""])
-
-    skipped = payload.get("skipped") or []
-    if not skipped:
-        lines.append("None")
-    else:
-        for item in skipped:
-            lines.append(
-                f"- {item['issue_number']} — {item['issue_title']} "
-                f"({item['issue_url']}) | Reason: {item['reason']}"
-            )
 
     return "\n".join(lines)
 
@@ -765,11 +739,6 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default="json",
         help="Output format (default: json).",
     )
-    parser.add_argument(
-        "--include-linked",
-        action="store_true",
-        help="Include issues that already have a linked branch or PR instead of skipping them.",
-    )
     return parser
 
 
@@ -793,7 +762,6 @@ def main(argv: list[str] | None = None) -> int:
             "state": args.state.strip().upper(),
             "label": args.label or None,
             "sort": args.sort,
-            "include_linked": bool(args.include_linked),
         }
         payload = build_payload(
             owner,
@@ -801,7 +769,6 @@ def main(argv: list[str] | None = None) -> int:
             nodes,
             filters=filters,
             pagination=pagination,
-            include_linked=bool(args.include_linked),
         )
     except (ValueError, RuntimeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
