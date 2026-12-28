@@ -11,6 +11,9 @@ software-factory/
 ├── rules/
 │   └── AGENTS.md                      # Always-on plugin rules
 ├── skills/
+│   ├── factory/
+│   │   ├── AGENT-BRIEF.md             # Harness-neutral pipeline orchestrator brief
+│   │   └── SKILL.md                   # Sequential ingest -> intake -> spec-writer runner (dry-run default)
 │   ├── ingest/
 │   │   ├── AGENT-BRIEF.md             # Harness-neutral read-only subagent brief
 │   │   ├── SKILL.md                   # GitHub issue intake & filtering skill

@@ -207,6 +207,32 @@ class TestV2ValidationAndNormalization(unittest.TestCase):
         errors = render_intake.validate_intake_payload(payload)
         self.assertTrue(any("marker" in e for e in errors))
 
+    def test_needs_info_draft_validation_and_markdown(self) -> None:
+        payload = _sample_payload()
+        payload["issues"][1]["needs_info_status"] = "draft"
+        payload["issues"][1]["label_applied"] = False
+        payload["issues"][1]["comment_url"] = None
+        payload["issues"][1]["comment_body"] = (
+            "<!-- software-factory:needs-info:v1 -->\n1. Should `healthy` keep breaker semantics?"
+        )
+        self.assertEqual(render_intake.validate_intake_payload(payload), [])
+        md = render_intake.render_intake_markdown(payload)
+        self.assertIn("Status: draft | Label: no", md)
+        self.assertIn("Draft comment:", md)
+        self.assertIn("Should `healthy` keep breaker semantics?", md)
+
+        bad_label = copy.deepcopy(payload)
+        bad_label["issues"][1]["label_applied"] = True
+        self.assertTrue(
+            any("label_applied" in e for e in render_intake.validate_intake_payload(bad_label))
+        )
+
+        bad_url = copy.deepcopy(payload)
+        bad_url["issues"][1]["comment_url"] = "https://github.com/acme/demo/issues/40#c1"
+        self.assertTrue(
+            any("comment_url" in e for e in render_intake.validate_intake_payload(bad_url))
+        )
+
     def test_non_solve_cannot_be_recommended(self) -> None:
         payload = _sample_payload()
         payload["issues"][1]["recommendation"] = True

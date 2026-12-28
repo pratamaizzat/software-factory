@@ -14,6 +14,7 @@ import argparse
 import copy
 import json
 import pathlib
+import re
 import sys
 from typing import Any
 
@@ -29,10 +30,12 @@ VALID_CLOSE_REASONS = {
     "already_fixed_in_codebase",
 }
 VALID_NEEDS_INFO_STATUSES = {
+    "draft",
     "posted",
     "awaiting_reply",
     "followup_posted",
 }
+BACKTICK_RUN_RE = re.compile(r"`+")
 VALID_CODEBASE_STATUSES = {
     "verified_in_codebase",
     "not_checked_external_repo",
@@ -482,7 +485,7 @@ def validate_intake_payload(payload: Any) -> list[str]:
                 comment_body = issue.get("comment_body")
                 if comment_body is not None and not isinstance(comment_body, str):
                     errors.append(f"`{prefix}.comment_body` must be a string or null.")
-                if ni_status in {"posted", "followup_posted"}:
+                if ni_status in {"draft", "posted", "followup_posted"}:
                     if not _is_non_empty_str(comment_body):
                         errors.append(
                             f"`{prefix}.comment_body` must be a non-empty string when `needs_info_status` is {ni_status!r}."
@@ -496,6 +499,15 @@ def validate_intake_payload(payload: Any) -> list[str]:
                     errors.append(f"`{prefix}.comment_url` must be a string or null.")
                 if not isinstance(issue.get("label_applied"), bool):
                     errors.append(f"`{prefix}.label_applied` must be a boolean.")
+                if ni_status == "draft":
+                    if issue.get("label_applied") is True:
+                        errors.append(
+                            f"`{prefix}.label_applied` must be false when `needs_info_status` is 'draft'."
+                        )
+                    if comment_url is not None:
+                        errors.append(
+                            f"`{prefix}.comment_url` must be null when `needs_info_status` is 'draft'."
+                        )
 
     for key, actual in disposition_counts.items():
         if _is_non_bool_int(summary.get(key)) and summary[key] != actual:
@@ -573,6 +585,12 @@ def _format_close_evidence(evidence: dict[str, Any]) -> str:
     if locs:
         citations.append(f"code: {', '.join(locs)}")
     return "; ".join(citations)
+
+
+def _fence_for(text: str) -> str:
+    runs = BACKTICK_RUN_RE.findall(text)
+    max_run = max((len(r) for r in runs), default=0)
+    return "`" * max(3, max_run + 1)
 
 
 def _format_open_decision(dec: Any) -> str:
@@ -680,6 +698,14 @@ def render_intake_markdown(payload: dict[str, Any]) -> str:
                 lines.append(f"  - Missing: {q}")
             if _is_non_empty_str(item.get("comment_url")):
                 lines.append(f"  - Comment: {item['comment_url']}")
+            if item.get("needs_info_status") == "draft" and _is_non_empty_str(item.get("comment_body")):
+                draft_body = item["comment_body"].strip()
+                fence = _fence_for(draft_body)
+                lines.append("  - Draft comment:")
+                lines.append(f"    {fence}markdown")
+                for dline in draft_body.splitlines():
+                    lines.append(f"    {dline}" if dline else "")
+                lines.append(f"    {fence}")
 
     lines.extend(["", "## Recommend Close", ""])
     if not close_issues:
