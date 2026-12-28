@@ -22,6 +22,12 @@ software-factory/
 │   │   └── scripts/
 │   │       ├── needs_info_action.py   # NEEDS-INFO marker, reply check & comment/label helper
 │   │       └── render_intake.py       # Intake v2 JSON validator, Markdown renderer & handoff writer
+│   ├── spec-writer/
+│   │   ├── AGENT-BRIEF.md             # Harness-neutral spec writer brief
+│   │   ├── SKILL.md                   # EARS requirements, design, decisions & Draft PR skill
+│   │   └── scripts/
+│   │       ├── publish_draft_pr.py    # Isolated worktree branch & Draft PR publisher/updater
+│   │       └── render_spec.py         # Spec JSON validator, traceability & Draft PR renderer
 │   └── scaffold-feature/
 │       └── SKILL.md                   # Starter on-demand workflow skill
 ├── scripts/
