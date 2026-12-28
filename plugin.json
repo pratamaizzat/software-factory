@@ -1,0 +1,6 @@
+{
+  "name": "software-factory",
+  "displayName": "Software Factory",
+  "version": "0.1.0",
+  "description": "Starter plugin for software factory workflows, rules, skills, and hooks."
+}
