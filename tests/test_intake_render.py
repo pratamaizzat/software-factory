@@ -271,6 +271,16 @@ class TestV2ValidationAndNormalization(unittest.TestCase):
             any("in_scope" in e for e in render_intake.validate_intake_payload(missing_scope))
         )
 
+        eng_owner_ok = _sample_payload()
+        eng_owner_ok["spec_handoff"]["open_decisions"][0]["owner"] = "engineering"
+        self.assertEqual(render_intake.validate_intake_payload(eng_owner_ok), [])
+
+        for bad_owner in ("author", "product"):
+            bad = _sample_payload()
+            bad["spec_handoff"]["open_decisions"][0]["owner"] = bad_owner
+            errs = render_intake.validate_intake_payload(bad)
+            self.assertTrue(any("owner" in e and "needs_info" in e for e in errs))
+
     def test_zero_solve_issues_requires_null_handoff_and_recommended(self) -> None:
         payload = {
             "repository": "acme/demo",

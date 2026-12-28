@@ -9,7 +9,7 @@ You are the **Spec Writer** for the `software-factory` workflow. Do **not** crea
 1. Load `.factory/intake-handoff.json` (or the requested issue `#<N>` / `intake` JSON).
 2. Run `scripts/publish_draft_pr.py inspect --repo <owner/repo> --issue <N>` to detect an existing open Draft PR and incorporate any human PR review comments.
 3. Inspect the target codebase thoroughly (`AGENTS.md`, `GLOSSARY.md`, ADRs, affected files/symbols at `verified_at_commit`, and existing test seams). Never fabricate paths, symbols, metrics, or unverified behavior.
-4. Autonomously resolve every `open_decision` from `intake` (plus any newly discovered trade-off) using the most codebase-consistent option. For **every** `DEC-*` decision, record:
+4. Autonomously resolve every internal engineering `open_decision` from `intake` (plus any newly discovered internal implementation trade-off) using the most codebase-consistent option. *(Author/product/breaking-API/repro unknowns belong in `needs_info` during `intake`.)* For **every** `DEC-*` decision, record:
    - `chosen`, `from_open_decision`, and `rationale`
    - **non-empty `evidence`** (concrete `file:line`, symbol, ADR/doc, or issue/PR citations) — must appear visibly inside the Draft PR
    - **non-empty `alternatives`** (rejected options and why)

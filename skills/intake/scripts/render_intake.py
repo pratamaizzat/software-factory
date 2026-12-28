@@ -277,6 +277,12 @@ def _validate_spec_handoff(
             elif isinstance(dec, dict):
                 if not _is_non_empty_str(dec.get("question")):
                     errors.append(f"`{prefix}.question` must be a non-empty string.")
+                if "owner" in dec and dec["owner"] is not None:
+                    if dec["owner"] != "engineering":
+                        errors.append(
+                            f"`{prefix}.owner` ({dec['owner']!r}) must be 'engineering'; "
+                            "author/product/repro unknowns must be classified as `needs_info`."
+                        )
                 if "options" in dec and dec["options"] is not None and not isinstance(dec["options"], list):
                     errors.append(f"`{prefix}.options` must be a list if provided.")
                 if "context" in dec and dec["context"] is not None and not isinstance(dec["context"], str):
@@ -764,9 +770,9 @@ def render_intake_markdown(payload: dict[str, Any]) -> str:
                 lines.append(f"  - {item}")
         open_decisions = handoff.get("open_decisions") or []
         if not open_decisions:
-            lines.append("- Open decisions: None")
+            lines.append("- Open decisions (engineering): None")
         else:
-            lines.append("- Open decisions:")
+            lines.append("- Open decisions (engineering):")
             for dec in open_decisions:
                 lines.append(f"  - {_format_open_decision(dec)}")
 

@@ -13,7 +13,7 @@ software-factory/
 ├── skills/
 │   ├── factory/
 │   │   ├── AGENT-BRIEF.md             # Harness-neutral pipeline orchestrator brief
-│   │   └── SKILL.md                   # Sequential ingest -> intake -> spec-writer runner (dry-run default)
+│   │   └── SKILL.md                   # Sequential ingest -> intake -> spec-writer runner (live, interactive intake checkpoint)
 │   ├── ingest/
 │   │   ├── AGENT-BRIEF.md             # Harness-neutral read-only subagent brief
 │   │   ├── SKILL.md                   # GitHub issue intake & filtering skill

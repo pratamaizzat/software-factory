@@ -33,7 +33,7 @@ Transforms the recommended issue from `.factory/intake-handoff.json` (or an expl
    - Read repository conventions (`AGENTS.md`, `GLOSSARY.md`, ADRs), the cited files/symbols at `verified_at_commit`, and existing test harnesses / integration seams.
    - Never fabricate metrics, paths, symbols, or behavior not supported by the issue, comments, or verified code.
 4. **Autonomously resolve every decision with evidence:**
-   - Resolve every `open_decision` from `intake` (plus any newly discovered trade-off) using the most codebase-consistent option.
+   - Resolve every internal engineering `open_decision` from `intake` (plus any newly discovered internal implementation trade-off) using the most codebase-consistent option. *(Author/product/breaking-API/repro unknowns are routed to `needs_info` during `intake` rather than passed here.)*
    - Every decision (`DEC-1..N`) **must** appear visibly in the Draft PR under `## Decisions & Evidence` with:
      - `chosen` option and `from_open_decision` flag
      - `rationale`
