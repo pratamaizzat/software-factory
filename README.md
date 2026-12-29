@@ -37,6 +37,26 @@ software-factory/
 │   │   └── scripts/
 │   │       ├── publish_draft_pr.py    # Isolated worktree branch & Draft PR publisher/updater
 │   │       └── render_spec.py         # Spec JSON validator, traceability & Draft PR renderer
+│   ├── builder/
+│   │   ├── AGENT-BRIEF.md             # Harness-neutral software builder brief
+│   │   ├── SKILL.md                   # Worktree TDD builder, check loop, parallel reviews & escalation
+│   │   └── scripts/
+│   │       ├── escalate_pr.py         # WIP push & structured Draft PR escalation comment helper
+│   │       ├── prepare_worktree.py    # Isolated worktree setup, DAG sort & TEST-* seam mapper
+│   │       ├── select_reviewers.py    # Diff glob matcher selecting standalone review skills
+│   │       └── validate_build_report.py # Review verdict & generic build-report validator/renderer
+│   ├── review-code/
+│   │   ├── AGENT-BRIEF.md             # Read-only code reviewer brief
+│   │   └── SKILL.md                   # Standalone & pipeline code/spec/test review skill
+│   ├── review-security/
+│   │   ├── AGENT-BRIEF.md             # Read-only security reviewer brief
+│   │   └── SKILL.md                   # Standalone & pipeline security audit skill
+│   ├── review-ui/
+│   │   ├── AGENT-BRIEF.md             # Read-only UI reviewer brief
+│   │   └── SKILL.md                   # Standalone & pipeline visual UI review skill
+│   ├── review-ux/
+│   │   ├── AGENT-BRIEF.md             # Read-only UX/accessibility reviewer brief
+│   │   └── SKILL.md                   # Standalone & pipeline UX & accessibility review skill
 │   └── scaffold-feature/
 │       └── SKILL.md                   # Starter on-demand workflow skill
 ├── scripts/
