@@ -285,14 +285,14 @@ class TestSpecRenderingAndCli(unittest.TestCase):
         spec = _sample_spec()
         md = rs.render_pr_body(spec, embed_json=True, max_body_chars=500)
         self.assertIn("Embedded JSON omitted", md)
-        self.assertIn(".factory/spec-39.json", md)
+        self.assertIn(".factory/runs/spec-39.json", md)
         self.assertNotIn('"schema_version": "1.0"', md)
 
     def test_cli_outputs_files_and_validates(self) -> None:
         raw = json.dumps(_sample_spec())
         with tempfile.TemporaryDirectory() as tmp:
-            spec_out = pathlib.Path(tmp) / ".factory" / "spec-39.json"
-            body_out = pathlib.Path(tmp) / ".factory" / "pr-body-39.md"
+            spec_out = pathlib.Path(tmp) / ".factory" / "runs" / "spec-39.json"
+            body_out = pathlib.Path(tmp) / ".factory" / "runs" / "pr-body-39.md"
             res = subprocess.run(
                 [
                     sys.executable,

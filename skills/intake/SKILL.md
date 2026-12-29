@@ -13,7 +13,7 @@ Builds on the lossless `ingest` skill ([fetch_issues.py](../ingest/scripts/fetch
 
 ## Execution Model
 
-- **No source edits:** Never create, edit, or delete repository source files. Only write `.factory/intake-handoff.json` when `--handoff-out` is requested (never commit `.factory/` artifacts), and only post/update `needs-info` comments & labels via [needs_info_action.py](./scripts/needs_info_action.py). Never auto-close GitHub issues.
+- **No source edits:** Never create, edit, or delete repository source files. Only write `.factory/runs/intake-handoff.json` when `--handoff-out` is requested (never commit `.factory/runs/` artifacts), and only post/update `needs-info` comments & labels via [needs_info_action.py](./scripts/needs_info_action.py). Never auto-close GitHub issues.
 - **Direct or delegated:** Delegate to a fast/lightweight subagent using [AGENT-BRIEF.md](./AGENT-BRIEF.md) when your host harness supports subagents; otherwise execute directly in the current session.
 - **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your own `AGENTS.md` / `CLAUDE.md`.
 
@@ -58,9 +58,9 @@ Builds on the lossless `ingest` skill ([fetch_issues.py](../ingest/scripts/fetch
    - Separate verified `constraints` from non-binding `author_suggestions`.
    - State explicit `scope.in_scope`, `scope.out_of_scope`, `related_issues`, and internal engineering-only `open_decisions` (`"owner": "engineering"`).
    - Use `null` / `[]` for anything not stated or verified — never fabricate details.
-6. **Validate, render, and write `.factory/intake-handoff.json`:**
+6. **Validate, render, and write `.factory/runs/intake-handoff.json`:**
    ```bash
-   python3 <skill_dir>/scripts/render_intake.py --format markdown --handoff-out .factory/intake-handoff.json
+   python3 <skill_dir>/scripts/render_intake.py --format markdown --handoff-out .factory/runs/intake-handoff.json
    ```
    - Use `--format json` when JSON is requested (or `--validate-only` to verify without rendering).
    - Fix any validation errors reported on `stderr` before returning.
@@ -68,7 +68,7 @@ Builds on the lossless `ingest` skill ([fetch_issues.py](../ingest/scripts/fetch
    - **Never** invoke an interactive question/picker tool. Ask in **plain chat text only**.
    - Whenever `summary.solve >= 1`, end the response by showing the rank-1 recommended issue and up to 3 other unblocked `solve` issues (ranks 2–4, if present), then asking in plain chat:
      > *"Would you like to continue with the recommended issue (`#<N>`), pick one of the other unblocked options (`#<A>`, `#<B>`, `#<C>`), or stop here?"*
-   - If the user picks one of the other unblocked `solve` issues (`#<M>`), build and write a validated `spec_handoff` for `#<M>` to `.factory/intake-handoff.json` before invoking `spec-writer`.
+   - If the user picks one of the other unblocked `solve` issues (`#<M>`), build and write a validated `spec_handoff` for `#<M>` to `.factory/runs/intake-handoff.json` before invoking `spec-writer`.
 
 ## Output Sections (Markdown)
 

@@ -9,11 +9,11 @@ description: >-
 
 # Spec Writer
 
-Transforms the recommended issue from `.factory/intake-handoff.json` (or an explicitly requested `#<N>`) into a **single source of truth** covering **Requirements Analysis + Specification + Technical Design + Atomic Implementation Tasks**. Validates every traceability link via [render_spec.py](./scripts/render_spec.py) and publishes or updates a **Draft PR** on `factory/issue-<N>` via [publish_draft_pr.py](./scripts/publish_draft_pr.py) without disturbing your active checkout.
+Transforms the recommended issue from `.factory/runs/intake-handoff.json` (or an explicitly requested `#<N>`) into a **single source of truth** covering **Requirements Analysis + Specification + Technical Design + Atomic Implementation Tasks**. Validates every traceability link via [render_spec.py](./scripts/render_spec.py) and publishes or updates a **Draft PR** on `factory/issue-<N>` via [publish_draft_pr.py](./scripts/publish_draft_pr.py) without disturbing your active checkout.
 
 ## Execution Model
 
-- **No source edits:** Never modify repository source files. Only write local artifacts under `.factory/` (never commit `.factory/`) and create/update the Draft PR via [publish_draft_pr.py](./scripts/publish_draft_pr.py).
+- **No source edits:** Never modify repository source files. Only write local artifacts under `.factory/runs/` (never commit `.factory/runs/`) and create/update the Draft PR via [publish_draft_pr.py](./scripts/publish_draft_pr.py).
 - **Direct or delegated:** Delegate to a subagent using [AGENT-BRIEF.md](./AGENT-BRIEF.md) when your host harness supports subagents; otherwise execute directly in the current session.
 - **Pairs naturally with `/plan`:** Run Phase 1 (investigation, requirements, design, and task breakdown) in read-only planning mode when available, then execute Phase 2 (deterministic validation and Draft PR publishing).
 - **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your own `AGENTS.md` / `CLAUDE.md`.
@@ -23,7 +23,7 @@ Transforms the recommended issue from `.factory/intake-handoff.json` (or an expl
 ### Phase 1 — Read-Only Investigation & Spec Authoring
 
 1. **Load input:**
-   - Read `.factory/intake-handoff.json` (or accept a specified issue `#<N>` / `intake` JSON).
+   - Read `.factory/runs/intake-handoff.json` (or accept a specified issue `#<N>` / `intake` JSON).
 2. **Inspect existing Draft PR (update-in-place):**
    ```bash
    python3 <skill_dir>/scripts/publish_draft_pr.py inspect --repo <owner/repo> --issue <N>
@@ -57,8 +57,8 @@ Transforms the recommended issue from `.factory/intake-handoff.json` (or an expl
    ```bash
    python3 <skill_dir>/scripts/render_spec.py \
      --input <spec-draft.json> \
-     --spec-out .factory/spec-<N>.json \
-     --pr-body-out .factory/pr-body-<N>.md \
+     --spec-out .factory/runs/spec-<N>.json \
+     --pr-body-out .factory/runs/pr-body-<N>.md \
      --format markdown
    ```
    - Fix every validation error reported on `stderr` until exit code `0`.
@@ -69,12 +69,12 @@ Transforms the recommended issue from `.factory/intake-handoff.json` (or an expl
      --repo <owner/repo> \
      --issue <N> \
      --title "spec(#<N>): <concise title>" \
-     --body-file .factory/pr-body-<N>.md
+     --body-file .factory/runs/pr-body-<N>.md
    ```
    - Optional: add `--label spec-review` if the repo uses a review label.
    - Creates `factory/issue-<N>` in a temporary git worktree off `origin`'s default branch with one empty anchor commit (`chore(factory): draft spec for #<N>`), pushes, opens a Draft PR (`Closes #<N>`), and removes the temp worktree — or updates the existing Draft PR body in place via `gh pr edit`.
 3. **Report back:**
-   - Return the Draft PR URL (created or updated), branch name, anchor commit (if newly created), local `.factory/spec-<N>.json` path, and a concise summary of key decisions & evidence for human review before implementation begins.
+   - Return the Draft PR URL (created or updated), branch name, anchor commit (if newly created), local `.factory/runs/spec-<N>.json` path, and a concise summary of key decisions & evidence for human review before implementation begins.
 
 ## Draft PR Structure
 

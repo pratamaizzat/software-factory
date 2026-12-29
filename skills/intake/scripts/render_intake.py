@@ -801,7 +801,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--handoff-out",
-        help="Optional path to write standalone `spec_handoff` JSON (e.g. .factory/intake-handoff.json).",
+        help="Optional path to write standalone `spec_handoff` JSON (e.g. .factory/runs/intake-handoff.json).",
     )
     return parser
 

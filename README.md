@@ -19,6 +19,12 @@ software-factory/
 │   │   ├── SKILL.md                   # GitHub issue intake & filtering skill
 │   │   └── scripts/
 │   │       └── fetch_issues.py        # Deterministic GraphQL fetcher (JSON/Markdown)
+│   ├── setup/
+│   │   ├── AGENT-BRIEF.md             # Harness-neutral setup engineer brief
+│   │   ├── SKILL.md                   # Repo scan, .factory/config.json & check.sh generator
+│   │   └── scripts/
+│   │       ├── scan_repo.py           # Manifest, CI, UI, tools & GitHub settings scanner
+│   │       └── validate_setup.py      # Config, check.sh syntax & .gitignore validator
 │   ├── intake/
 │   │   ├── AGENT-BRIEF.md             # Harness-neutral intake analyst brief
 │   │   ├── SKILL.md                   # Verification, dispositions, NEEDS-INFO & handoff skill

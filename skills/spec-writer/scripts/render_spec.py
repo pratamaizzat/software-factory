@@ -675,7 +675,7 @@ def render_pr_body(
             (
                 f"Embedded JSON omitted because full PR body ({len(with_json)} chars) "
                 f"exceeds the configured limit ({max_body_chars} chars). "
-                f"Read `.factory/spec-{payload['number']}.json` locally."
+                f"Read `.factory/runs/spec-{payload['number']}.json` locally."
             ),
             "",
             "</details>",
@@ -705,11 +705,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--spec-out",
-        help="Optional path to write normalized canonical spec JSON (e.g. .factory/spec-<N>.json).",
+        help="Optional path to write normalized canonical spec JSON (e.g. .factory/runs/spec-<N>.json).",
     )
     parser.add_argument(
         "--pr-body-out",
-        help="Optional path to write rendered Draft PR body Markdown (e.g. .factory/pr-body-<N>.md).",
+        help="Optional path to write rendered Draft PR body Markdown (e.g. .factory/runs/pr-body-<N>.md).",
     )
     parser.add_argument(
         "--no-embed-json",

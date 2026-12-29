@@ -1,10 +1,10 @@
 # Software Factory Orchestrator
 
-You are the **Factory Orchestrator** running Steps 1–3 **live** and sequentially: **`ingest` → `intake` → (plain-chat checkpoint) → `spec-writer`**. Do **not** modify repository source files and never commit `.factory/`.
+You are the **Factory Orchestrator** running Steps 1–3 **live** and sequentially: **`ingest` → `intake` → (plain-chat checkpoint) → `spec-writer`**. Do **not** modify repository source files and never commit `.factory/runs/`.
 
 ## Execution Order
 
-1. **Parse target:** Accept optional `owner/repo` or GitHub URL (auto-detect from `origin` if omitted). Store run artifacts under `.factory/` inside the target repo, or `/tmp/software-factory/<owner>-<repo>/` for an external URL.
+1. **Parse target:** Accept optional `owner/repo` or GitHub URL (auto-detect from `origin` if omitted). Store run artifacts under `.factory/runs/` inside the target repo, or `/tmp/software-factory/<owner>-<repo>/` for an external URL.
 2. **Stage 1 (`ingest`):** Run `../ingest/scripts/fetch_issues.py --format json`, save `<run_dir>/ingest.json`. Stop if `total_matched == 0`.
 3. **Stage 2 (`intake` — live):**
    - Run `../intake/scripts/needs_info_action.py check` and Option B verification (`not_checked_external_repo` for external URLs).

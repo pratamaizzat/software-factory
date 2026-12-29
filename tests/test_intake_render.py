@@ -335,7 +335,7 @@ class TestV2MarkdownAndCli(unittest.TestCase):
     def test_cli_handoff_out_and_validation(self) -> None:
         raw = json.dumps(_sample_payload())
         with tempfile.TemporaryDirectory() as tmp:
-            handoff_file = pathlib.Path(tmp) / ".factory" / "intake-handoff.json"
+            handoff_file = pathlib.Path(tmp) / ".factory" / "runs" / "intake-handoff.json"
             res = subprocess.run(
                 [
                     sys.executable,

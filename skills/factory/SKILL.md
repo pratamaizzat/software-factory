@@ -16,7 +16,7 @@ Sequential **live** orchestrator chaining Steps 1–3 of the software factory: *
 
 ## Execution Model
 
-- **No source edits:** Never modify repository source files. Write local run artifacts under `.factory/` when inside the target repo, or `/tmp/software-factory/<owner>-<repo>/` when targeting an external repository URL. Never commit `.factory/` artifacts.
+- **No source edits:** Never modify repository source files. Write local run artifacts under `.factory/runs/` when inside the target repo, or `/tmp/software-factory/<owner>-<repo>/` when targeting an external repository URL. Never commit `.factory/runs/` artifacts.
 - **Direct or delegated:** Coordinate sequentially in the current session, or delegate each stage to a subagent using its companion `AGENT-BRIEF.md` (and [AGENT-BRIEF.md](./AGENT-BRIEF.md) when delegating the whole run).
 - **No native question tool:** At the post-`intake` checkpoint, ask in **plain chat text only** — never invoke an interactive question/picker tool.
 - **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your own `AGENTS.md` / `CLAUDE.md`.
@@ -25,7 +25,7 @@ Sequential **live** orchestrator chaining Steps 1–3 of the software factory: *
 
 1. **Parse target:**
    - Accept an optional target repository (`owner/repo` or GitHub URL such as `https://github.com/owner/repo`). If omitted, auto-detect from the current git workspace's `origin` remote.
-   - Pick `<run_dir>`: `.factory/` if running inside the target repo, otherwise `/tmp/software-factory/<owner>-<repo>/`.
+   - Pick `<run_dir>`: `.factory/runs/` if running inside the target repo, otherwise `/tmp/software-factory/<owner>-<repo>/`.
 
 2. **Stage 1 — `ingest` (lossless fetch):**
    - Follow [`../ingest/SKILL.md`](../ingest/SKILL.md) and run:
@@ -89,4 +89,4 @@ Sequential **live** orchestrator chaining Steps 1–3 of the software factory: *
      - If targeting an external repository URL that is not checked out locally, tell the user that creating the `factory/issue-<N>` worktree requires running inside a local clone of that repository (or passing `--repo-dir <path>`), and print the validated PR body in chat so nothing is lost.
 
 6. **Final summary:**
-   - Return the Draft PR URL (created or updated), branch name, anchor commit (if newly created), local `.factory/spec-<N>.json` path, and a concise summary of key decisions & evidence for human review before implementation begins.
+   - Return the Draft PR URL (created or updated), branch name, anchor commit (if newly created), local `.factory/runs/spec-<N>.json` path, and a concise summary of key decisions & evidence for human review before implementation begins.
