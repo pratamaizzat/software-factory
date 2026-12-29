@@ -91,6 +91,20 @@ LOCAL_TOOLS = [
     "flutter",
     "dart",
 ]
+VISUAL_CAPTURE_BINARIES = [
+    "playwright",
+    "chromium",
+    "chromium-browser",
+    "google-chrome",
+    "chrome",
+    "shot-scraper",
+    "ffmpeg",
+    "screencapture",
+    "magick",
+    "import",
+]
+REPO_LOCAL_CAPTURE_BINS = ("playwright", "cypress", "puppeteer")
+MACOS_CHROME_PATH = pathlib.Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 
 SCP_SSH_RE = re.compile(r"^(?:[^@\s]+@)?[^:\s]+:([^/\s]+)/([^/\s]+?)(?:\.git)?/?$")
 RUN_LINE_RE = re.compile(r"^\s*(?:-\s*)?run:\s*(.+)$")
@@ -115,6 +129,21 @@ def _parse_owner_repo(raw: str) -> str | None:
         repo = m.group(2)[:-4] if m.group(2).endswith(".git") else m.group(2)
         return f"{m.group(1)}/{repo}"
     return None
+
+
+def _detect_visual_capture_tools(root: pathlib.Path) -> list[str]:
+    found: set[str] = set()
+    for tool in VISUAL_CAPTURE_BINARIES:
+        if shutil.which(tool):
+            found.add(tool)
+    local_bin = root / "node_modules" / ".bin"
+    for tool in REPO_LOCAL_CAPTURE_BINS:
+        candidate = local_bin / tool
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            found.add(tool)
+    if MACOS_CHROME_PATH.is_file():
+        found.add("google-chrome")
+    return sorted(found)
 
 
 def _detect_git_info(root: pathlib.Path) -> dict[str, Any]:
@@ -344,6 +373,7 @@ def scan_repository(repo_dir: str, *, include_github: bool = True) -> dict[str, 
                 )
 
     available_tools = sorted(tool for tool in LOCAL_TOOLS if shutil.which(tool))
+    visual_capture_tools = _detect_visual_capture_tools(root)
     detected_ui_globs = sorted(ui_dirs)
     github_info = (
         _inspect_github_settings(git_info["repository"], git_info["default_branch"])
@@ -364,6 +394,7 @@ def scan_repository(repo_dir: str, *, include_github: bool = True) -> dict[str, 
         "custom_scripts": sorted(custom_scripts),
         "conventions": sorted(conventions),
         "available_tools": available_tools,
+        "visual_capture_tools": visual_capture_tools,
         "existing_setup": _inspect_existing_setup(root),
         "github": github_info,
     }

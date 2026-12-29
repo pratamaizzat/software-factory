@@ -12,8 +12,8 @@ software-factory/
 │   └── AGENTS.md                      # Always-on plugin rules
 ├── skills/
 │   ├── factory/
-│   │   ├── AGENT-BRIEF.md             # Harness-neutral pipeline orchestrator brief
-│   │   └── SKILL.md                   # Sequential ingest -> intake -> spec-writer runner (live, interactive intake checkpoint)
+│   │   ├── AGENT-BRIEF.md             # Harness-neutral full-pipeline orchestrator brief
+│   │   └── SKILL.md                   # End-to-end ingest -> intake -> [checkpoint] -> spec-writer -> builder -> approver
 │   ├── ingest/
 │   │   ├── AGENT-BRIEF.md             # Harness-neutral read-only subagent brief
 │   │   ├── SKILL.md                   # GitHub issue intake & filtering skill
@@ -57,6 +57,13 @@ software-factory/
 │   ├── review-ux/
 │   │   ├── AGENT-BRIEF.md             # Read-only UX/accessibility reviewer brief
 │   │   └── SKILL.md                   # Standalone & pipeline UX & accessibility review skill
+│   ├── approver/
+│   │   ├── AGENT-BRIEF.md             # Harness-neutral approval & proof gate brief
+│   │   ├── SKILL.md                   # Proof comment, Draft -> Ready, auto-merge/label & cleanup skill
+│   │   └── scripts/
+│   │       ├── evaluate_gate.py       # Gate decision & non-blocking evidence plan evaluator
+│   │       ├── publish_approval.py    # Proof comment, Draft -> Ready, --auto merge/label & cleanup
+│   │       └── upload_evidence.py     # Orphan-branch, custom-command & none asset uploader
 │   └── scaffold-feature/
 │       └── SKILL.md                   # Starter on-demand workflow skill
 ├── scripts/

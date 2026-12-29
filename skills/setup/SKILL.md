@@ -22,7 +22,7 @@ Scans a target repository once to generate the committed **`.factory/config.json
    ```bash
    python3 <skill_dir>/scripts/scan_repo.py --repo-dir .
    ```
-   - Inspects manifests, stacks, UI directories, `.github/workflows/*.yml`, custom scripts, convention docs, installed local tools, existing `.factory/` state, and GitHub auto-merge / branch protection settings.
+   - Inspects manifests, stacks, UI directories, `.github/workflows/*.yml`, custom scripts, convention docs, installed local tools (including `visual_capture_tools`), existing `.factory/` state, and GitHub auto-merge / branch protection settings.
    - Falls back gracefully when offline or if GitHub settings cannot be queried.
 2. **Read key repo conventions and CI workflows:**
    - Read discovered convention docs (e.g. `AGENTS.md`, `ARCHITECTURE.md`) and `.github/workflows/*.yml` so the generated checks mirror the repository's real quality gates instead of generic guesses.
@@ -56,4 +56,4 @@ Scans a target repository once to generate the committed **`.factory/config.json
    - Confirm it exits `0` cleanly (if a pre-existing failure occurs on `main`, report it clearly instead of modifying application source files).
 8. **Hand back for review & commit:**
    - Leave `.factory/config.json`, `.factory/check.sh`, and `.gitignore` uncommitted for human review.
-   - Summarize: detected stacks, `--fast` steps, `--full` steps, CI-only skipped jobs, conditional UI/UX review triggers, asset hosting mode, and GitHub auto-merge / branch protection readiness.
+   - Summarize: detected stacks, `--fast` steps, `--full` steps, CI-only skipped jobs, conditional UI/UX review triggers, asset hosting mode, detected `visual_capture_tools` (noting that if none are installed on the machine, `/approver` gracefully falls back to structured verification transcripts instead of hard-blocking), and GitHub auto-merge / branch protection readiness.

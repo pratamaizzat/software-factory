@@ -121,6 +121,18 @@ class TestScanRepo(unittest.TestCase):
                 profile["ci_workflows"][0]["run_commands"],
             )
             self.assertIn("python3", profile["available_tools"])
+            self.assertIsInstance(profile["visual_capture_tools"], list)
+
+    def test_scan_detects_local_visual_capture_tool(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            local_bin = root / "node_modules" / ".bin"
+            local_bin.mkdir(parents=True)
+            pw = local_bin / "playwright"
+            pw.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            pw.chmod(0o755)
+            profile = scan_repo.scan_repository(str(root), include_github=False)
+            self.assertIn("playwright", profile["visual_capture_tools"])
 
     def test_scan_typescript_web_repo_and_cli(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
