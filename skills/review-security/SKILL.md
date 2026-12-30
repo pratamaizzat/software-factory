@@ -43,7 +43,8 @@ Performs a strictly **read-only** security review of a branch diff, pull request
 
 ## Severity Rules
 
-- **`blocker`:** Exploitable vulnerability, auth/authz bypass, leaked secret, injection/path traversal/SSRF vector, unsafe privilege escalation, or unimplemented required security mitigation from the spec.
+- **Anti-inflation rule:** Returning `status: "pass"` with `0` findings is valid and expected on a clean diff. Never invent hypothetical issues to appear thorough. If unsure between `blocker` and `warning`, choose `warning`.
+- **`blocker`:** Only a concrete, reachable exploit path (untrusted source → sink), auth/authz bypass, leaked secret, injection/path traversal/SSRF vector, unsafe privilege escalation, or unimplemented required mitigation from `security_and_rollout`. Purely theoretical defense-in-depth belongs in `warning`.
 - **`warning`:** Hardening gap, defense-in-depth weakness, or risky default that is not immediately exploitable but warrants fixing or explicit tracking.
 - **`nit`:** Low-risk hygiene improvement or clearer security comment/naming.
 

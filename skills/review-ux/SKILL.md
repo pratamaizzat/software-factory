@@ -42,7 +42,8 @@ Performs a strictly **read-only** user experience (UX) and accessibility review 
 
 ## Severity Rules
 
-- **`blocker`:** Broken/dead-end user flow, missing keyboard access or accessible name on interactive controls, missing form labels, destructive action with no safeguard, or unrecoverable error state.
+- **Anti-inflation rule:** Returning `status: "pass"` with `0` findings is valid and expected on a clean diff. Never invent hypothetical issues to appear thorough. If unsure between `blocker` and `warning`, choose `warning`.
+- **`blocker`:** Only broken/dead-end user flow, missing keyboard access or accessible name on interactive controls, missing form labels, destructive action with no safeguard, or unrecoverable error state. Never use `blocker` for minor microcopy tweaks.
 - **`warning`:** Confusing microcopy, missing loading/double-submit guard on non-destructive actions, or awkward focus/error UX.
 - **`nit`:** Small copy refinement or ergonomic polish suggestion.
 

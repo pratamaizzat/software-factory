@@ -39,7 +39,8 @@ Performs a strictly **read-only** code review of a branch diff, pull request, or
 
 ## Severity Rules
 
-- **`blocker`:** Spec violation, bug/regression, missing required test coverage for an `AC-*`, broken error handling, or convention violation that would fail quality gates.
+- **Anti-inflation rule:** Returning `status: "pass"` with `0` findings is valid and expected on a clean diff. Never invent hypothetical issues to appear thorough. If unsure between `blocker` and `warning`, choose `warning`.
+- **`blocker`:** Only an unmet `FR-*`/`AC-*`/`EC-*`, real bug/regression, missing or vacuous test for an `AC-*`, broken error handling causing incorrect behavior, or explicit `non_goals`/convention violation. Never mark naming, style, or speculative refactor preferences as `blocker`.
 - **`warning`:** Maintainability risk, weak edge-case coverage, or subtle design concern worth addressing.
 - **`nit`:** Minor readability, naming, or polish suggestion that must not block merging.
 

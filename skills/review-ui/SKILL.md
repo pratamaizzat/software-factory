@@ -39,7 +39,8 @@ Performs a strictly **read-only** visual UI review of frontend/interface changes
 
 ## Severity Rules
 
-- **`blocker`:** Broken layout/overlap/clipping at supported viewports, unreadable text contrast, missing asset/icon, or missing required visual state called out by the spec.
+- **Anti-inflation rule:** Returning `status: "pass"` with `0` findings is valid and expected on a clean diff. Never invent hypothetical issues to appear thorough. If unsure between `blocker` and `warning`, choose `warning`.
+- **`blocker`:** Only real layout breakage/overlap/clipping at supported viewports, unreadable text contrast, missing/broken asset or icon, or missing spec-required visual state. Never use `blocker` for subjective aesthetic polish.
 - **`warning`:** Design-token drift, inconsistent spacing/alignment, or fragile layout under long text/edge-case content.
 - **`nit`:** Subtle visual polish, spacing tweak, or minor styling cleanup.
 

@@ -73,7 +73,8 @@ python3 <skill_dir>/scripts/select_reviewers.py \
 
 For each review cycle (`1..max_review_cycles`):
 
-1. Invoke every selected standalone skill (`review-code`, `review-security`, and optional `review-ui`/`review-ux`) **in parallel** (read-only) against `<worktree_dir>`, `<base_ref>...HEAD`, and `.factory/runs/spec-<N>.json`. Save each verdict JSON under `.factory/runs/reviews/issue-<N>-<reviewer>.json`.
+1. Invoke selected standalone skills (`review-code`, `review-security`, and optional `review-ui`/`review-ux`) **in parallel** (read-only) against `<worktree_dir>`, `<base_ref>...HEAD`, and `.factory/runs/spec-<N>.json`. Save each verdict JSON under `.factory/runs/reviews/issue-<N>-<reviewer>.json`.
+   - **Scoped re-reviews on cycle `2+`:** After fixing blockers and passing `--full`, only re-run reviewers that returned `changes_requested` plus any reviewer whose diff scope/globs match files newly modified by the fix commit. Retain passing verdicts from unaffected reviewers instead of re-invoking them.
 2. Validate every verdict JSON:
    ````bash
    python3 <skill_dir>/scripts/validate_build_report.py validate-review \
