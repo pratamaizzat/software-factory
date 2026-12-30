@@ -369,6 +369,22 @@ class TestV2MarkdownAndCli(unittest.TestCase):
         self.assertEqual(res_err.returncode, 1)
         self.assertIn("validation failed:", res_err.stderr)
 
+    def test_example_flag_outputs_valid_payload_and_hints(self) -> None:
+        ex_res = subprocess.run(
+            [sys.executable, str(SCRIPT_PATH), "--example"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(ex_res.returncode, 0, ex_res.stderr)
+        ex_payload = json.loads(ex_res.stdout)
+        self.assertEqual(render_intake.validate_intake_payload(ex_payload), [])
+
+        bad = copy.deepcopy(ex_payload)
+        bad["summary"]["total_matched"] = 99
+        errs = render_intake.validate_intake_payload(bad)
+        self.assertTrue(any("Hint:" in e for e in errs))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -253,6 +253,30 @@ class BuildReportAndEscalateTests(unittest.TestCase):
                     dry_run=True,
                 )
 
+    def test_example_flags_and_actionable_hints(self) -> None:
+        ex_rev = subprocess.run(
+            [sys.executable, str(VALIDATOR_PATH), "validate-review", "--example"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(ex_rev.returncode, 0, ex_rev.stderr)
+        self.assertEqual(vr.validate_review_verdict(json.loads(ex_rev.stdout)), [])
+
+        ex_rep = subprocess.run(
+            [sys.executable, str(VALIDATOR_PATH), "build-report", "--example"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(ex_rep.returncode, 0, ex_rep.stderr)
+        self.assertEqual(vr.validate_build_report(json.loads(ex_rep.stdout)), [])
+
+        bad_pass = _blocked_verdict("security")
+        bad_pass["status"] = "pass"
+        errs = vr.validate_review_verdict(bad_pass)
+        self.assertTrue(any("Hint:" in e for e in errs))
+
 
 if __name__ == "__main__":
     unittest.main()

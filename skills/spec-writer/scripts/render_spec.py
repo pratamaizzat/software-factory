@@ -59,6 +59,10 @@ def normalize_spec_payload(raw: dict[str, Any]) -> dict[str, Any]:
 
     number = payload.get("number")
     if (
+        "issue_number" not in payload or not _is_non_empty_str(payload.get("issue_number"))
+    ) and _is_non_bool_int(number) and number > 0:
+        payload["issue_number"] = f"#{number}"
+    if (
         "branch" not in payload or not _is_non_empty_str(payload.get("branch"))
     ) and _is_non_bool_int(number) and number > 0:
         payload["branch"] = f"factory/issue-{number}"
@@ -193,7 +197,10 @@ def validate_spec_payload(payload: Any) -> list[str]:
             if not _is_non_empty_str(ears):
                 errors.append(f"`{prefix}.ears` must be a non-empty string.")
             elif not SHALL_RE.search(ears):
-                errors.append(f"`{prefix}.ears` must use EARS syntax containing 'SHALL'.")
+                errors.append(
+                    f"`{prefix}.ears` must use EARS syntax containing 'SHALL'. "
+                    'Hint: rewrite as "When <trigger>, the <system> SHALL <behavior>."'
+                )
             if not _is_non_empty_str(item.get("rationale")):
                 errors.append(f"`{prefix}.rationale` must be a non-empty string.")
 
@@ -219,7 +226,10 @@ def validate_spec_payload(payload: Any) -> list[str]:
             if not _is_non_empty_str(ears):
                 errors.append(f"`{prefix}.ears` must be a non-empty string.")
             elif not SHALL_RE.search(ears):
-                errors.append(f"`{prefix}.ears` must use EARS syntax containing 'SHALL'.")
+                errors.append(
+                    f"`{prefix}.ears` must use EARS syntax containing 'SHALL'. "
+                    'Hint: rewrite as "When <trigger>, the <system> SHALL <behavior>."'
+                )
             if not _is_non_empty_str(item.get("rationale")):
                 errors.append(f"`{prefix}.rationale` must be a non-empty string.")
 
@@ -286,7 +296,10 @@ def validate_spec_payload(payload: Any) -> list[str]:
                     errors.append(f"`{prefix}.{field}` must be a non-empty string.")
 
     for fr_id in sorted(fr_ids - frs_covered_by_ac):
-        errors.append(f"Functional requirement {fr_id} is not covered by any acceptance criterion.")
+        errors.append(
+            f"Functional requirement {fr_id} is not covered by any acceptance criterion. "
+            f'Hint: add `"{fr_id}"` to `acceptance_criteria[].traces_to`.'
+        )
 
     # 4. Technical Design
     td = payload.get("technical_design")
@@ -363,7 +376,10 @@ def validate_spec_payload(payload: Any) -> list[str]:
                 _check_non_empty_str_list(dec.get("evidence"), f"{prefix}.evidence", errors, allow_empty=False)
                 alts = dec.get("alternatives")
                 if not isinstance(alts, list) or not alts:
-                    errors.append(f"`{prefix}.alternatives` must be a non-empty list.")
+                    errors.append(
+                        f"`{prefix}.alternatives` must be a non-empty list. "
+                        'Hint: add at least one `{"option": "...", "rejected_reason": "..."}`.'
+                    )
                 else:
                     for a_idx, alt in enumerate(alts):
                         a_prefix = f"{prefix}.alternatives[{a_idx}]"
@@ -408,7 +424,10 @@ def validate_spec_payload(payload: Any) -> list[str]:
                         errors.append(f"`{prefix}.{field}` must be a non-empty string.")
 
     for ac_id in sorted(ac_ids - acs_covered_by_test):
-        errors.append(f"Acceptance criterion {ac_id} is not covered by any testing seam.")
+        errors.append(
+            f"Acceptance criterion {ac_id} is not covered by any testing seam. "
+            f'Hint: add `"{ac_id}"` to `technical_design.testing_seams[].traces_to`.'
+        )
 
     # 5. Atomic Tasks
     valid_task_traces = all_req_ids | ac_ids | test_ids
@@ -463,10 +482,16 @@ def validate_spec_payload(payload: Any) -> list[str]:
 
         cycle = _has_dependency_cycle(valid_task_dicts)
         if cycle:
-            errors.append(f"Task dependency cycle detected: {' -> '.join(cycle)}.")
+            errors.append(
+                f"Task dependency cycle detected: {' -> '.join(cycle)}. "
+                "Hint: remove a back-edge in `tasks[].depends_on` to make it a DAG."
+            )
 
     for fr_id in sorted(fr_ids - frs_covered_by_task):
-        errors.append(f"Functional requirement {fr_id} is not covered by any task.")
+        errors.append(
+            f"Functional requirement {fr_id} is not covered by any task. "
+            f'Hint: add `"{fr_id}"` (or an AC covering it) to `tasks[].traces_to`.'
+        )
 
     return errors
 
@@ -683,9 +708,117 @@ def render_pr_body(
     )
 
 
+def _format_json_decode_error(raw_text: str, exc: json.JSONDecodeError) -> str:
+    lines = raw_text.splitlines()
+    snippet = lines[exc.lineno - 1].strip() if 1 <= exc.lineno <= len(lines) else ""
+    hint = f" Offending line: `{snippet[:120]}`." if snippet else ""
+    return (
+        f"Invalid JSON input at line {exc.lineno}, column {exc.colno}: {exc.msg}.{hint} "
+        "Hint: run with `--example` to print a minimal valid spec JSON skeleton."
+    )
+
+
+def example_spec_payload() -> dict[str, Any]:
+    """Return a minimal valid compact spec JSON skeleton."""
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "repository": "owner/repo",
+        "number": 1,
+        "issue_number": "#1",
+        "issue_title": "Add health check endpoint",
+        "issue_url": "https://github.com/owner/repo/issues/1",
+        "issue_type": "Feature",
+        "sizing": "feature",
+        "branch": "factory/issue-1",
+        "verified_at_commit": "abc1234",
+        "problem_statement": "Service lacks a lightweight /health endpoint.",
+        "goals": ["Expose GET /health returning HTTP 200 with JSON ok=true."],
+        "non_goals": ["No deep dependency probes."],
+        "requirements": {
+            "functional": [
+                {
+                    "id": "FR-1",
+                    "ears": "When a client requests GET /health, the server SHALL return HTTP 200 with {\"ok\": true}.",
+                    "rationale": "Supports lightweight readiness probes.",
+                }
+            ],
+            "non_functional": [],
+            "edge_cases": [],
+        },
+        "acceptance_criteria": [
+            {
+                "id": "AC-1",
+                "traces_to": ["FR-1"],
+                "given": "The server is running",
+                "when": "A client sends GET /health",
+                "then": "The server returns HTTP 200 with JSON {\"ok\": true}",
+            }
+        ],
+        "technical_design": {
+            "current_behavior": "GET /health returns 404.",
+            "proposed_design": {
+                "summary": "Register a GET /health route returning JSON {\"ok\": true}.",
+                "mermaid_diagram": None,
+            },
+            "affected_modules": [
+                {
+                    "path": "src/server.py",
+                    "symbol": "handle_health",
+                    "change_type": "modify",
+                    "summary": "Add /health route handler",
+                    "contract_changes": "Adds GET /health",
+                }
+            ],
+            "data_and_migration": "N/A",
+            "security_and_rollout": "N/A",
+            "decisions": [
+                {
+                    "id": "DEC-1",
+                    "topic": "Response payload",
+                    "chosen": "{\"ok\": true}",
+                    "from_open_decision": False,
+                    "rationale": "Matches existing JSON endpoints.",
+                    "evidence": ["src/server.py existing JSON response helper"],
+                    "alternatives": [
+                        {
+                            "option": "Plain text OK",
+                            "rejected_reason": "Inconsistent with JSON API responses.",
+                        }
+                    ],
+                }
+            ],
+            "testing_seams": [
+                {
+                    "id": "TEST-1",
+                    "traces_to": ["AC-1"],
+                    "test_type": "unit",
+                    "seam": "GET /health handler",
+                    "description": "Verify HTTP 200 and JSON body {\"ok\": true}.",
+                    "command": "python3 -m unittest",
+                }
+            ],
+        },
+        "tasks": [
+            {
+                "id": "TASK-1",
+                "title": "Add GET /health endpoint",
+                "files": ["src/server.py", "tests/test_server.py"],
+                "depends_on": [],
+                "traces_to": ["FR-1", "AC-1", "TEST-1"],
+                "verification": "python3 -m unittest",
+            }
+        ],
+    }
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Validate and render software-factory spec-<N>.json and Draft PR body."
+    )
+    parser.add_argument(
+        "--example",
+        action="store_true",
+        help="Print a minimal valid compact spec JSON skeleton and exit.",
     )
     parser.add_argument(
         "--input",
@@ -734,12 +867,16 @@ def _load_input(path: str) -> Any:
     try:
         return json.loads(raw_text)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"Invalid JSON input: {exc}") from exc
+        raise ValueError(_format_json_decode_error(raw_text, exc)) from exc
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+
+    if args.example:
+        print(json.dumps(example_spec_payload(), indent=2, ensure_ascii=False))
+        return 0
 
     try:
         raw = _load_input(args.input)

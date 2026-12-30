@@ -281,7 +281,8 @@ def _validate_spec_handoff(
                     if dec["owner"] != "engineering":
                         errors.append(
                             f"`{prefix}.owner` ({dec['owner']!r}) must be 'engineering'; "
-                            "author/product/repro unknowns must be classified as `needs_info`."
+                            "author/product/repro unknowns must be classified as `needs_info`. "
+                            'Hint: set `"owner": "engineering"` for internal trade-offs, or move this item to a `needs_info` issue.'
                         )
                 if "options" in dec and dec["options"] is not None and not isinstance(dec["options"], list):
                     errors.append(f"`{prefix}.options` must be a list if provided.")
@@ -324,7 +325,8 @@ def validate_intake_payload(payload: Any) -> list[str]:
         and summary["total_matched"] != len(issues)
     ):
         errors.append(
-            f"`summary.total_matched` ({summary['total_matched']}) must equal len(issues) ({len(issues)})."
+            f"`summary.total_matched` ({summary['total_matched']}) must equal len(issues) ({len(issues)}). "
+            f'Hint: set `"summary.total_matched": {len(issues)}` (or omit `summary` to auto-compute).'
         )
 
     expected_dup_pairs = count_duplicate_pairs(issues)
@@ -334,7 +336,8 @@ def validate_intake_payload(payload: Any) -> list[str]:
     ):
         errors.append(
             f"`summary.duplicate_scope_count` ({summary['duplicate_scope_count']}) must equal "
-            f"unique unordered duplicate pairs ({expected_dup_pairs})."
+            f"unique unordered duplicate pairs ({expected_dup_pairs}). "
+            f'Hint: set `"summary.duplicate_scope_count": {expected_dup_pairs}` (or omit it to auto-compute).'
         )
 
     findings = summary.get("findings")
@@ -779,9 +782,97 @@ def render_intake_markdown(payload: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _format_json_decode_error(raw_text: str, exc: json.JSONDecodeError) -> str:
+    lines = raw_text.splitlines()
+    snippet = lines[exc.lineno - 1].strip() if 1 <= exc.lineno <= len(lines) else ""
+    hint = f" Offending line: `{snippet[:120]}`." if snippet else ""
+    return (
+        f"Invalid JSON input at line {exc.lineno}, column {exc.colno}: {exc.msg}.{hint} "
+        "Hint: run with `--example` to print a minimal valid JSON skeleton."
+    )
+
+
+def example_intake_payload() -> dict[str, Any]:
+    """Return a minimal valid intake v2 JSON skeleton."""
+    return {
+        "repository": "owner/repo",
+        "verified_at_commit": "abc1234",
+        "summary": {
+            "total_matched": 1,
+            "solve": 1,
+            "skip": 0,
+            "close": 0,
+            "needs_info": 0,
+            "duplicate_scope_count": 0,
+            "recommended_issue": "#1",
+            "findings": "One clear, actionable issue is ready for spec-writer.",
+        },
+        "issues": [
+            {
+                "issue_number": "#1",
+                "number": 1,
+                "issue_title": "Add health check endpoint",
+                "issue_url": "https://github.com/owner/repo/issues/1",
+                "issue_type": "Feature",
+                "total_issue_comment": 0,
+                "summary_issue_comment": None,
+                "duplicate_scope": [],
+                "disposition": "solve",
+                "priority_rank": 1,
+                "recommendation": True,
+                "recommendation_reason": "Smallest unblocked issue with clear scope.",
+                "finding_summary": "Verified no existing /health route in codebase.",
+            }
+        ],
+        "spec_handoff": {
+            "issue_number": "#1",
+            "number": 1,
+            "issue_title": "Add health check endpoint",
+            "issue_url": "https://github.com/owner/repo/issues/1",
+            "issue_type": "Feature",
+            "verified_at_commit": "abc1234",
+            "problem_statement": "Service lacks a lightweight /health endpoint for readiness checks.",
+            "raw_issue_body": "Expose GET /health returning 200 OK.",
+            "comments": [],
+            "repro_steps": [],
+            "codebase_evidence": {
+                "status": "verified_in_codebase",
+                "affected_locations": [
+                    {
+                        "path": "src/server.py",
+                        "symbol": "router",
+                        "observation": "No /health route currently registered.",
+                    }
+                ],
+                "recent_related_commits": [],
+            },
+            "constraints": [],
+            "author_suggestions": [],
+            "scope": {
+                "in_scope": ["Add GET /health returning JSON {ok: true}."],
+                "out_of_scope": ["No deep dependency probes."],
+            },
+            "related_issues": [],
+            "open_decisions": [
+                {
+                    "question": "Should /health reuse the existing JSON helper?",
+                    "owner": "engineering",
+                    "options": ["Reuse helper", "Return literal JSON"],
+                    "context": "Internal implementation detail.",
+                }
+            ],
+        },
+    }
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Validate and render software-factory intake v2 JSON/Markdown reports."
+    )
+    parser.add_argument(
+        "--example",
+        action="store_true",
+        help="Print a minimal valid intake v2 JSON skeleton and exit.",
     )
     parser.add_argument(
         "--input",
@@ -815,12 +906,16 @@ def _load_input(path: str) -> Any:
     try:
         return json.loads(raw_text)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"Invalid JSON input: {exc}") from exc
+        raise ValueError(_format_json_decode_error(raw_text, exc)) from exc
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_arg_parser()
     args = parser.parse_args(argv)
+
+    if args.example:
+        print(json.dumps(example_intake_payload(), indent=2, ensure_ascii=False))
+        return 0
 
     try:
         raw = _load_input(args.input)

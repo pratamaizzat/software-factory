@@ -68,12 +68,106 @@ def _check_str_list(
     return out
 
 
-def _read_json_input(path: str) -> Any:
+def _format_json_decode_error(raw_text: str, exc: json.JSONDecodeError, subcommand: str) -> str:
+    lines = raw_text.splitlines()
+    snippet = lines[exc.lineno - 1].strip() if 1 <= exc.lineno <= len(lines) else ""
+    hint = f" Offending line: `{snippet[:120]}`." if snippet else ""
+    return (
+        f"Invalid JSON input at line {exc.lineno}, column {exc.colno}: {exc.msg}.{hint} "
+        f"Hint: run `{subcommand} --example` to print a minimal valid JSON skeleton."
+    )
+
+
+def _read_json_input(path: str, *, subcommand: str = "build-report") -> Any:
     if path == "-":
         raw = sys.stdin.read()
     else:
         raw = pathlib.Path(path).read_text(encoding="utf-8")
-    return json.loads(raw)
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(_format_json_decode_error(raw, exc, subcommand)) from exc
+
+
+def normalize_build_report(raw: dict[str, Any]) -> dict[str, Any]:
+    """Fill trivial derived defaults (`schema_version`, `issue_number`) before validation."""
+    report = copy.deepcopy(raw)
+    if "schema_version" not in report or report["schema_version"] is None:
+        report["schema_version"] = SCHEMA_VERSION
+    number = report.get("number")
+    if (
+        ("issue_number" not in report or not _is_non_empty_str(report.get("issue_number")))
+        and _is_non_bool_int(number)
+        and number > 0
+    ):
+        report["issue_number"] = f"#{number}"
+    return report
+
+
+def example_review_verdict() -> dict[str, Any]:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "reviewer": "code",
+        "status": "pass",
+        "summary": "All requirements, tests, and conventions pass with zero blockers.",
+        "checked_files": ["src/example.py", "tests/test_example.py"],
+        "findings": [],
+    }
+
+
+def example_build_report() -> dict[str, Any]:
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "worker_type": "builder",
+        "status": "ready_for_approval",
+        "repository": "owner/repo",
+        "number": 1,
+        "issue_number": "#1",
+        "pr_number": 10,
+        "pr_url": "https://github.com/owner/repo/pull/10",
+        "branch": "factory/issue-1",
+        "base_branch": "main",
+        "head_commit": "abc1234",
+        "spec_path": ".factory/runs/spec-1.json",
+        "changed_files": ["src/example.py", "tests/test_example.py"],
+        "tasks": [
+            {
+                "id": "TASK-1",
+                "title": "Add health check endpoint",
+                "status": "completed",
+                "commit": "abc1234",
+                "tdd_verified": True,
+                "verification_command": "python3 -m unittest",
+            }
+        ],
+        "checks": {
+            "script": ".factory/check.sh",
+            "fast_attempts": 1,
+            "full_attempts": 1,
+            "max_check_retries": 3,
+            "last_full_passed": True,
+            "summary": "All fast and full checks passed.",
+        },
+        "reviews": {
+            "cycles_run": 1,
+            "max_review_cycles": 2,
+            "selected": ["code", "security"],
+            "skipped": ["ui", "ux"],
+            "verdicts": [
+                example_review_verdict(),
+                {
+                    "schema_version": SCHEMA_VERSION,
+                    "reviewer": "security",
+                    "status": "pass",
+                    "summary": "No security blockers found.",
+                    "checked_files": ["src/example.py"],
+                    "findings": [],
+                },
+            ],
+            "unresolved_blockers": 0,
+        },
+        "escalation": None,
+    }
 
 
 def validate_review_verdict(verdict: Any, *, prefix: str = "") -> list[str]:
@@ -142,11 +236,13 @@ def validate_review_verdict(verdict: Any, *, prefix: str = "") -> list[str]:
 
     if status == "changes_requested" and blocker_count == 0:
         errors.append(
-            f"`{p}status` is 'changes_requested' but there are zero 'blocker' findings."
+            f"`{p}status` is 'changes_requested' but there are zero 'blocker' findings. "
+            'Hint: set `"status": "pass"` if all findings are warning/nit, or raise a finding to `"severity": "blocker"`.'
         )
     if status == "pass" and blocker_count > 0:
         errors.append(
-            f"`{p}status` is 'pass' but {blocker_count} 'blocker' finding(s) are present."
+            f"`{p}status` is 'pass' but {blocker_count} 'blocker' finding(s) are present. "
+            'Hint: set `"status": "changes_requested"`, or downgrade non-blocking items to `"warning"`/`"nit"`.'
         )
 
     return errors
@@ -302,14 +398,18 @@ def validate_build_report(report: Any) -> list[str]:
             errors.append("`reviews.unresolved_blockers` must be an integer >= 0.")
         elif isinstance(verdicts, list) and declared_blockers != actual_blockers:
             errors.append(
-                f"`reviews.unresolved_blockers` ({declared_blockers}) must equal actual blocker finding count ({actual_blockers})."
+                f"`reviews.unresolved_blockers` ({declared_blockers}) must equal actual blocker finding count ({actual_blockers}). "
+                f'Hint: set `"reviews.unresolved_blockers": {actual_blockers}`.'
             )
 
     # escalation
     escalation = report.get("escalation")
     if status == "ready_for_approval":
         if escalation is not None:
-            errors.append("`escalation` must be null when `status` is 'ready_for_approval'.")
+            errors.append(
+                "`escalation` must be null when `status` is 'ready_for_approval'. "
+                'Hint: set `"escalation": null` or change `"status"` to `"blocked"`.'
+            )
         if any(ts != "completed" for ts in task_statuses):
             errors.append("All tasks must have status 'completed' when `status` is 'ready_for_approval'.")
         if not last_full_passed:
@@ -318,7 +418,8 @@ def validate_build_report(report: Any) -> list[str]:
             verdict = verdicts_by_reviewer.get(req_reviewer)
             if verdict is None:
                 errors.append(
-                    f"Missing verdict for selected reviewer {req_reviewer!r} while status is 'ready_for_approval'."
+                    f"Missing verdict for selected reviewer {req_reviewer!r} while status is 'ready_for_approval'. "
+                    f"Hint: pass `--review .factory/runs/reviews/issue-<N>-{req_reviewer}.json`."
                 )
             elif verdict.get("status") != "pass":
                 errors.append(
@@ -475,9 +576,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
     vr = sub.add_parser("validate-review", help="Validate a Review Verdict JSON v1.0 file.")
     vr.add_argument("--input", default="-", help="Path to review verdict JSON, or '-' for stdin.")
+    vr.add_argument("--example", action="store_true", help="Print a minimal valid review verdict JSON skeleton and exit.")
 
     br = sub.add_parser("build-report", help="Validate and render a Build Report JSON v1.0 file.")
     br.add_argument("--input", default="-", help="Path to build report JSON, or '-' for stdin.")
+    br.add_argument("--example", action="store_true", help="Print a minimal valid build report JSON skeleton and exit.")
     br.add_argument(
         "--review",
         action="append",
@@ -494,7 +597,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "validate-review":
-            verdict = _read_json_input(args.input)
+            if args.example:
+                print(json.dumps(example_review_verdict(), indent=2, ensure_ascii=False))
+                return 0
+            verdict = _read_json_input(args.input, subcommand="validate-review")
             errors = validate_review_verdict(verdict)
             if errors:
                 for err in errors:
@@ -503,16 +609,21 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(verdict, indent=2, ensure_ascii=False))
             return 0
 
-        report = _read_json_input(args.input)
+        if args.example:
+            print(json.dumps(example_build_report(), indent=2, ensure_ascii=False))
+            return 0
+
+        report = _read_json_input(args.input, subcommand="build-report")
         if not isinstance(report, dict):
             print("error: Build report must be a JSON object.", file=sys.stderr)
             return 1
+        report = normalize_build_report(report)
 
         if args.review:
             extras: list[dict[str, Any]] = []
             review_errors: list[str] = []
             for rpath in args.review:
-                verdict = _read_json_input(rpath)
+                verdict = _read_json_input(rpath, subcommand="validate-review")
                 v_errs = validate_review_verdict(verdict, prefix=rpath)
                 if v_errs:
                     review_errors.extend(v_errs)
