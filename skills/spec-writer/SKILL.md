@@ -16,7 +16,7 @@ Transforms the recommended issue from `.factory/runs/intake-handoff.json` (or an
 - **No source edits:** Never modify repository source files. Only write local artifacts under `.factory/runs/` (never commit `.factory/runs/`) and create/update the Draft PR via [publish_draft_pr.py](./scripts/publish_draft_pr.py).
 - **Direct or delegated:** Delegate to a subagent using [AGENT-BRIEF.md](./AGENT-BRIEF.md) when your host harness supports subagents; otherwise execute directly in the current session.
 - **Pairs naturally with `/plan`:** Run Phase 1 (investigation, requirements, design, and task breakdown) in read-only planning mode when available, then execute Phase 2 (deterministic validation and Draft PR publishing).
-- **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your own `AGENTS.md` / `CLAUDE.md`.
+- **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your repository convention docs.
 
 ## Two-Phase Workflow
 
@@ -45,7 +45,12 @@ Transforms the recommended issue from `.factory/runs/intake-handoff.json` (or an
      - **EARS Requirements:** `FR-1..N` (must contain `SHALL`), optional `NFR-1..N` (must contain `SHALL`), optional `EC-1..N` (edge cases)
      - **Acceptance Criteria:** `AC-1..N` in **Given / When / Then** format (every `FR-*` covered by ≥1 `AC-*`)
      - **Technical Design:** `current_behavior`, `proposed_design.summary`, `affected_modules`, `decisions`, and `testing_seams` (`TEST-1..N`, covering every `AC-*`)
-     - **Atomic Tasks:** `TASK-1..N` with `traces_to`, target `files`, `verification`, and cycle-free `depends_on` (every `FR-*` covered by ≥1 `TASK-*`)
+     - **Atomic Tasks:** `TASK-1..N` with `traces_to`, target `files`, `verification`, cycle-free `depends_on`, and optional `tdd_mode` (`"strict"` | `"verify_after"` | `"none"`, defaulting to `"strict"`):
+     - **`"strict"` (default):** mandatory for any task adding or changing runtime behavior, logic, parsers, APIs, or bugfixes.
+     - **`"verify_after"`:** behavior-preserving internal refactors and pure UI/CSS layout tasks.
+     - **`"none"`:** pure documentation or non-logic config changes with no behavioral seam.
+     - Target `TEST-*` seams strictly at **public behavior seams**, never private implementation details.
+   - **Compact Spec Mode (small single-behavior fixes, `1–2` files):** Stay inside the same unified pipeline, but keep the spec minimal — `1` `FR-1`, `1` `AC-1`, `1` `TEST-1`, `1` `TASK-1`, `"N/A"`/`null` for non-applicable sections, and no padded prose.
    - **Adaptive (include when applicable, explicit `"N/A"` / `null` otherwise):**
      - `proposed_design.mermaid_diagram`
      - `data_and_migration`

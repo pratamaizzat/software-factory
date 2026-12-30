@@ -41,14 +41,17 @@ python3 <skill_dir>/scripts/prepare_worktree.py prepare \
 - If `intake_handoff.path` is `null` (standalone `/builder` run), optionally run best-effort `gh issue view <N> --comments` (skip cleanly if offline).
 - **Strict precedence rule:** `spec-<N>.json` is authoritative for scope, `FR-*`, `AC-*`, `DEC-*`, and `non_goals`. Never silently override a `DEC-*` or pull in `non_goals` from raw comments. If Preflight or a retry uncovers a direct factual contradiction between `spec-<N>.json` and the raw issue/codebase, stop immediately and escalate as `spec_or_env_blocked` citing the exact mismatch.
 
-### 2. Test-First Atomic Task Loop (`TASK-1..N`)
+### 2. Atomic Task Loop (`TASK-1..N`, per-task `tdd_mode`)
 
-Process each remaining task in the topological order returned by `prepare_worktree.py`:
+Process each remaining task in the topological order returned by `prepare_worktree.py`, respecting `task.tdd_mode` (defaults to `"strict"`):
 
-1. **Red (test first):** Whenever the task maps to `TEST-*` seams (in `task.tests`), write or update the test(s) first and run the seam command to confirm the test fails for the expected reason before writing production code.
-2. **Green (minimal implementation):** Write only the minimal code required to satisfy the task's traced `FR-*`/`NFR-*`/`EC-*`/`AC-*` requirements and pass the new test(s). Honor every `DEC-*` decision and stay outside `non_goals`.
-3. **Fast check gate (bounded by `max_check_retries`):** Run `<check_script> --fast` inside the worktree. If it fails, diagnose and fix inside the worktree, re-running up to `max_check_retries` times. If retries are exhausted, jump to **Step 6 (Escalation)**.
-4. **Atomic commit per `TASK-N`:** Stage only the files belonging to the task and commit:
+1. **Test strategy by `task.tdd_mode`:**
+   - **`"strict"` (default — logic, APIs, parsers, bugfixes):** Red first — write or update the mapped `TEST-*` seam(s) (in `task.tests`) and run the seam command to confirm failure for the expected reason before writing production code. Then implement minimally to turn Green (`tdd_verified: true`).
+   - **`"verify_after"` (behavior-preserving refactors, pure UI/CSS layout):** Implement cleanly without forcing an artificial failing test, then verify existing tests and checks remain green (`tdd_verified: false`).
+   - **`"none"` (pure docs or non-logic config):** Make the scoped edit with no artificial unit test (`tdd_verified: false`).
+   - Always honor every `DEC-*` decision and stay outside `non_goals`.
+2. **Fast check gate (bounded by `max_check_retries`):** Run `<check_script> --fast` inside the worktree. If it fails, diagnose and fix inside the worktree, re-running up to `max_check_retries` times. If retries are exhausted, jump to **Step 6 (Escalation)**.
+3. **Atomic commit per `TASK-N`:** Stage only the files belonging to the task and commit:
    - `feat(#<N>): TASK-<k> <short title>` (or `fix(#<N>): TASK-<k> <short title>` for bug specs).
    - Never amend unrelated commits and never commit `.factory/runs/` files.
 

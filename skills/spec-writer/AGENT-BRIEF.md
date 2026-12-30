@@ -17,8 +17,9 @@ You are the **Spec Writer** for the `software-factory` workflow. Do **not** crea
    - `problem_statement`, `goals`, mandatory `non_goals`
    - EARS requirements (`FR-*` and `NFR-*` containing `SHALL`; edge cases `EC-*`)
    - Given/When/Then `AC-*` covering every `FR-*`
-   - Adaptive `technical_design` (`current_behavior`, `proposed_design`, `affected_modules`, `data_and_migration` or `"N/A"`, `security_and_rollout` or `"N/A"`, `decisions`, `testing_seams` covering every `AC-*`)
-   - Cycle-free atomic `tasks` (`TASK-*`) covering every `FR-*` with `files`, `verification`, and `depends_on`
+   - Adaptive `technical_design` (`current_behavior`, `proposed_design`, `affected_modules`, `data_and_migration` or `"N/A"`, `security_and_rollout` or `"N/A"`, `decisions`, `testing_seams` targeting **public behavior seams** and covering every `AC-*`)
+   - Cycle-free atomic `tasks` (`TASK-*`) covering every `FR-*` with `files`, `verification`, `depends_on`, and `tdd_mode` (`"strict"` default for logic/behavior/bugfixes, `"verify_after"` for behavior-preserving refactors/UI layout, `"none"` for pure docs/config)
+   - For small single-behavior fixes (`1–2` files), use **compact mode** (`1 FR-1`, `1 AC-1`, `1 TEST-1`, `1 TASK-1`, `"N/A"`/`null` elsewhere, no padded prose) inside this same pipeline.
 
 ## Phase 2 — Validate, Render & Publish Draft PR
 

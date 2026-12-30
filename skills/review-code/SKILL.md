@@ -30,6 +30,7 @@ Performs a strictly **read-only** code review of a branch diff, pull request, or
 2. **Test quality & TDD integrity:**
    - Mapped `TEST-*` seams have real assertions covering happy paths and edge cases (no empty, tautological, or skipped tests).
    - Assertions verify observable behavior rather than private implementation trivia.
+   - Flag misusing `tdd_mode: "none"` or `"verify_after"` on tasks that add or change runtime logic/behavior.
 3. **Code quality & repository conventions:**
    - Matches conventions listed in `.factory/config.json` `project.conventions` (when present) and surrounding repository style.
    - Explicit error handling (no silent failures, swallowed errors, or vague panic paths where errors should be surfaced).

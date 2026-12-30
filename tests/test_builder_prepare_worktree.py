@@ -203,8 +203,16 @@ class PrepareWorktreeTests(unittest.TestCase):
         self.assertEqual(mapped[0]["id"], "TASK-1")
         # TASK-1 references TEST-1 directly and FR-1 (shared with TEST-2)
         self.assertEqual(mapped[0]["test_ids"], ["TEST-1", "TEST-2"])
+        self.assertEqual(mapped[0]["tdd_mode"], "strict")
         self.assertEqual(mapped[1]["id"], "TASK-2")
         self.assertEqual(mapped[1]["test_ids"], ["TEST-1", "TEST-2"])
+        self.assertEqual(mapped[1]["tdd_mode"], "strict")
+
+        # Explicit tdd_mode passes through
+        ordered[0]["tdd_mode"] = "verify_after"
+        ordered[1]["tdd_mode"] = "none"
+        mapped_modes = prep.map_tasks_to_tests(ordered, spec["technical_design"]["testing_seams"])
+        self.assertEqual([m["tdd_mode"] for m in mapped_modes], ["verify_after", "none"])
 
     def test_topological_sort_rejects_cycle(self) -> None:
         cyclic = [

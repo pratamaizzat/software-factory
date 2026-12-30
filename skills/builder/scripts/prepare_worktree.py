@@ -225,6 +225,7 @@ def map_tasks_to_tests(
                 "files": list(task.get("files") or []),
                 "depends_on": list(task.get("depends_on") or []),
                 "traces_to": task_traces,
+                "tdd_mode": task.get("tdd_mode") or "strict",
                 "verification": task.get("verification") or "",
                 "test_ids": matched_ids,
                 "tests": [

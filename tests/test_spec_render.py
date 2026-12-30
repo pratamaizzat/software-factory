@@ -343,6 +343,26 @@ class TestSpecRenderingAndCli(unittest.TestCase):
         errs = rs.validate_spec_payload(bad)
         self.assertTrue(any("Hint:" in e for e in errs))
 
+    def test_tdd_mode_default_validation_and_rendering(self) -> None:
+        raw = _sample_spec()
+        raw["tasks"][0].pop("tdd_mode", None)
+        norm = rs.normalize_spec_payload(raw)
+        self.assertEqual(norm["tasks"][0]["tdd_mode"], "strict")
+        self.assertEqual(rs.validate_spec_payload(norm), [])
+        md = rs.render_pr_body(norm, embed_json=False)
+        self.assertIn("tdd: `strict`", md)
+
+        for mode in ("verify_after", "none"):
+            s = copy.deepcopy(norm)
+            s["tasks"][0]["tdd_mode"] = mode
+            self.assertEqual(rs.validate_spec_payload(s), [])
+            self.assertIn(f"tdd: `{mode}`", rs.render_pr_body(s, embed_json=False))
+
+        bad = copy.deepcopy(norm)
+        bad["tasks"][0]["tdd_mode"] = "yolo"
+        errs = rs.validate_spec_payload(bad)
+        self.assertTrue(any("tdd_mode" in e and "Hint:" in e for e in errs))
+
 
 if __name__ == "__main__":
     unittest.main()

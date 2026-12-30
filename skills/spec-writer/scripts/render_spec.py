@@ -21,6 +21,7 @@ SCHEMA_VERSION = "1.0"
 VALID_SIZING = {"bug", "feature"}
 VALID_CHANGE_TYPES = {"modify", "create", "delete"}
 VALID_TEST_TYPES = {"unit", "integration", "e2e", "contract"}
+VALID_TDD_MODES = {"strict", "verify_after", "none"}
 DEFAULT_MAX_PR_BODY_CHARS = 65000
 
 FR_ID_RE = re.compile(r"^FR-\d+$")
@@ -66,6 +67,12 @@ def normalize_spec_payload(raw: dict[str, Any]) -> dict[str, Any]:
         "branch" not in payload or not _is_non_empty_str(payload.get("branch"))
     ) and _is_non_bool_int(number) and number > 0:
         payload["branch"] = f"factory/issue-{number}"
+
+    tasks = payload.get("tasks")
+    if isinstance(tasks, list):
+        for task in tasks:
+            if isinstance(task, dict) and ("tdd_mode" not in task or task["tdd_mode"] is None):
+                task["tdd_mode"] = "strict"
 
     return payload
 
@@ -468,6 +475,13 @@ def validate_spec_payload(payload: Any) -> list[str]:
             deps = task.get("depends_on")
             if not isinstance(deps, list):
                 errors.append(f"`{prefix}.depends_on` must be a list.")
+            tdd_mode = task.get("tdd_mode")
+            if tdd_mode is not None and (not isinstance(tdd_mode, str) or tdd_mode not in VALID_TDD_MODES):
+                allowed = ", ".join(sorted(VALID_TDD_MODES))
+                errors.append(
+                    f"`{prefix}.tdd_mode` ({tdd_mode!r}) must be one of: {allowed}. "
+                    'Hint: use `"strict"` for logic/behavior changes, `"verify_after"` for refactors/UI layout, or `"none"` for docs/config.'
+                )
 
         for idx, task in enumerate(valid_task_dicts):
             tid = task.get("id")
@@ -580,7 +594,10 @@ def _build_body_without_json(payload: dict[str, Any]) -> str:
         traces = ", ".join(task["traces_to"])
         deps = ", ".join(task["depends_on"]) if task["depends_on"] else "None"
         files = ", ".join(f"`{f}`" for f in task["files"])
-        lines.append(f"- [ ] **{task['id']}:** {task['title']} *(traces: {traces}; depends on: {deps})*")
+        tdd_mode = task.get("tdd_mode") or "strict"
+        lines.append(
+            f"- [ ] **{task['id']}:** {task['title']} *(traces: {traces}; depends on: {deps}; tdd: `{tdd_mode}`)*"
+        )
         lines.append(f"  - Files: {files}")
         lines.append(f"  - Verify: {task['verification']}")
 
@@ -805,6 +822,7 @@ def example_spec_payload() -> dict[str, Any]:
                 "files": ["src/server.py", "tests/test_server.py"],
                 "depends_on": [],
                 "traces_to": ["FR-1", "AC-1", "TEST-1"],
+                "tdd_mode": "strict",
                 "verification": "python3 -m unittest",
             }
         ],
