@@ -309,6 +309,50 @@ class PrepareWorktreeTests(unittest.TestCase):
             self.assertTrue((repo / ".factory" / "runs" / "spec-41.json").is_file())
             prep.cleanup_worktree(issue_number=41, repo_dir=str(repo))
 
+    def test_inspect_intake_handoff_cap_and_issue_matching(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            repo = pathlib.Path(tmpdir)
+            runs = repo / ".factory" / "runs"
+            runs.mkdir(parents=True)
+
+            # Matching and within 12,000-char cap
+            (runs / "intake-handoff.json").write_text(
+                json.dumps(
+                    {
+                        "target_issue": {"number": 40, "issue_number": "#40"},
+                        "raw_issue_body": "Add health endpoint",
+                        "comments": [{"author": "alice", "body": "Return JSON"}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            ok_info = prep._inspect_intake_handoff(repo, 40)
+            self.assertTrue(ok_info["matches_issue"])
+            self.assertTrue(ok_info["within_preflight_cap"])
+            self.assertEqual(ok_info["comment_count"], 1)
+            self.assertEqual(ok_info["raw_chars"], len("Add health endpoint") + len("Return JSON"))
+
+            # Different issue number -> ignored
+            other = prep._inspect_intake_handoff(repo, 99)
+            self.assertFalse(other["matches_issue"])
+            self.assertIsNone(other["path"])
+
+            # Over 12,000-char cap -> flagged within_preflight_cap: False
+            (runs / "intake-handoff.json").write_text(
+                json.dumps(
+                    {
+                        "target_issue": {"number": 40},
+                        "raw_issue_body": "x" * 12001,
+                        "comments": [],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            big_info = prep._inspect_intake_handoff(repo, 40)
+            self.assertTrue(big_info["matches_issue"])
+            self.assertFalse(big_info["within_preflight_cap"])
+            self.assertEqual(big_info["raw_chars"], 12001)
+
 
 if __name__ == "__main__":
     unittest.main()

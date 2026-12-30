@@ -9,9 +9,10 @@ Implement `.factory/runs/spec-<N>.json` inside an isolated git worktree on `fact
 ## Non-Negotiable Rules
 
 1. **Stay in the isolated worktree.** Never modify files or switch branches in the user's main checkout.
-2. **Test-first per `TASK-N`.** Write or update the task's mapped `TEST-*` seam(s) first and observe failure before implementing production code.
-3. **One atomic commit per `TASK-N`.** Keep each commit tightly scoped (`feat(#<N>): TASK-<k> <title>` or `fix(#<N>): TASK-<k> <title>`). Never commit `.factory/runs/` artifacts.
-4. **Respect retry caps.** Bound `.factory/check.sh` fix attempts to `builder.max_check_retries` and review fix cycles to `builder.max_review_cycles`. Never loop indefinitely and never weaken tests or guardrails to force green checks.
-5. **Run standalone reviewers in parallel (read-only).** Use `select_reviewers.py` to activate `review-code`, `review-security`, and any glob-matched conditional reviewers (`review-ui`, `review-ux`). Validate every verdict JSON with `validate_build_report.py validate-review`.
-6. **Escalate cleanly when blocked.** If a retry/review cap is exhausted or a spec/environment blocker stops progress, write a `status: "blocked"` report and run `escalate_pr.py --commit-wip` to push WIP commits and post a structured blocked summary comment on the Draft PR for human takeover.
-7. **Stay harness-neutral.** Communicate blockers in plain text; do not reference vendor-specific tool or model names.
+2. **Run #1 raw-issue sanity check (spec stays authoritative).** When `prepare_worktree.py` reports a matching `intake_handoff.path`, read it within the `12,000`-char cap (if larger, read the first ~6,000 chars of `raw_issue_body` + latest 3–5 author/maintainer comments; full thread only if `retry >= 2`). Never override `spec-<N>.json`, `DEC-*`, or `non_goals` from raw comments — if there is a direct factual contradiction, escalate immediately as `spec_or_env_blocked`.
+3. **Test-first per `TASK-N`.** Write or update the task's mapped `TEST-*` seam(s) first and observe failure before implementing production code.
+4. **One atomic commit per `TASK-N`.** Keep each commit tightly scoped (`feat(#<N>): TASK-<k> <title>` or `fix(#<N>): TASK-<k> <title>`). Never commit `.factory/runs/` artifacts.
+5. **Respect retry caps.** Bound `.factory/check.sh` fix attempts to `builder.max_check_retries` and review fix cycles to `builder.max_review_cycles`. Never loop indefinitely and never weaken tests or guardrails to force green checks.
+6. **Run standalone reviewers in parallel (read-only).** Use `select_reviewers.py` to activate `review-code`, `review-security`, and any glob-matched conditional reviewers (`review-ui`, `review-ux`). Validate every verdict JSON with `validate_build_report.py validate-review`.
+7. **Escalate cleanly when blocked.** If a retry/review cap is exhausted or a spec/environment blocker stops progress, write a `status: "blocked"` report and run `escalate_pr.py --commit-wip` to push WIP commits and post a structured blocked summary comment on the Draft PR for human takeover.
+8. **Stay harness-neutral.** Communicate blockers in plain text; do not reference vendor-specific tool or model names.

@@ -18,6 +18,7 @@ import sys
 from typing import Any, Callable
 
 TASK_ID_IN_SUBJECT_RE = re.compile(r"\b(TASK-\d+)\b")
+RAW_ISSUE_PREFLIGHT_CHAR_CAP = 12000
 MACHINE_SPEC_SECTION_RE = re.compile(
     r"<summary>\s*Machine Spec\s*\(JSON[^)]*\)\s*</summary>\s*(?P<fence>`{3,})json\s*\n(?P<body>.*?)\n(?P=fence)",
     re.DOTALL,
@@ -297,6 +298,61 @@ def detect_completed_tasks(
     return completed, commits
 
 
+def _inspect_intake_handoff(repo_dir: pathlib.Path, issue_number: int) -> dict[str, Any]:
+    """Locate `.factory/runs/intake-handoff.json` if it matches `issue_number` and measure raw text size."""
+    default_info: dict[str, Any] = {
+        "path": None,
+        "matches_issue": False,
+        "raw_chars": 0,
+        "comment_count": 0,
+        "within_preflight_cap": False,
+        "preflight_char_cap": RAW_ISSUE_PREFLIGHT_CHAR_CAP,
+    }
+    handoff_path = repo_dir / ".factory" / "runs" / "intake-handoff.json"
+    if not handoff_path.is_file():
+        return default_info
+    try:
+        data = json.loads(handoff_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return default_info
+    if not isinstance(data, dict):
+        return default_info
+
+    target = data.get("target_issue") if isinstance(data.get("target_issue"), dict) else {}
+    matched = (
+        target.get("number") == issue_number
+        or data.get("number") == issue_number
+        or data.get("issue_number") == f"#{issue_number}"
+        or target.get("issue_number") == f"#{issue_number}"
+    )
+    if not matched:
+        return default_info
+
+    raw_body = data.get("raw_issue_body")
+    if not isinstance(raw_body, str):
+        raw_body = data.get("issue_body") if isinstance(data.get("issue_body"), str) else ""
+    total_chars = len(raw_body)
+
+    comments = data.get("comments") if isinstance(data.get("comments"), list) else []
+    comment_count = len(comments)
+    for item in comments:
+        if isinstance(item, dict):
+            body = item.get("body")
+            if isinstance(body, str):
+                total_chars += len(body)
+        elif isinstance(item, str):
+            total_chars += len(item)
+
+    return {
+        "path": str(handoff_path),
+        "matches_issue": True,
+        "raw_chars": total_chars,
+        "comment_count": comment_count,
+        "within_preflight_cap": total_chars <= RAW_ISSUE_PREFLIGHT_CHAR_CAP,
+        "preflight_char_cap": RAW_ISSUE_PREFLIGHT_CHAR_CAP,
+    }
+
+
 def _load_config(repo_dir: pathlib.Path) -> tuple[dict[str, Any], pathlib.Path]:
     config_path = repo_dir / ".factory" / "config.json"
     if not config_path.is_file():
@@ -475,6 +531,7 @@ def prepare_worktree(
 
     wt_check_script = target_wt / check_script_rel
     repo_check_script = root / check_script_rel
+    intake_handoff = _inspect_intake_handoff(root, issue_number)
 
     builder_cfg = config.get("builder") if isinstance(config.get("builder"), dict) else {}
 
@@ -494,6 +551,7 @@ def prepare_worktree(
         "head_commit": head_commit,
         "spec_path": str(resolved_spec_path),
         "spec_source": spec_source,
+        "intake_handoff": intake_handoff,
         "pr": (
             {
                 "number": pr_meta["number"],

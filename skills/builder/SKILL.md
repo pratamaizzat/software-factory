@@ -32,8 +32,14 @@ python3 <skill_dir>/scripts/prepare_worktree.py prepare \
 
 - Resolves `spec-<N>.json` in order: `--spec-file` -> `.factory/runs/spec-<N>.json` -> embedded `Machine Spec` JSON inside the open Draft PR on `factory/issue-<N>`.
 - Reuses `spec-writer`'s `factory/issue-<N>` branch without disturbing the main checkout.
-- Reports `completed_task_ids`, `remaining_task_ids`, `max_check_retries`, `max_review_cycles`, and `check_script_in_worktree` (fall back to `check_script_in_repo` if `.factory/check.sh` has not yet been merged into the branch base).
+- Reports `intake_handoff` (local `.factory/runs/intake-handoff.json` match, `raw_chars`, `comment_count`, `within_preflight_cap` against the `12,000`-char / `~3,000`-token cap), `completed_task_ids`, `remaining_task_ids`, `max_check_retries`, `max_review_cycles`, and `check_script_in_worktree` (fall back to `check_script_in_repo` if `.factory/check.sh` has not yet been merged into the branch base).
 - Skip tasks already listed in `completed_task_ids` when resuming an interrupted run.
+
+**Raw Issue Sanity Check (Run #1, bounded & spec-subordinate):**
+- If `intake_handoff.path` is present and `intake_handoff.within_preflight_cap` is `true` (`<= 12,000` chars / `~3,000` tokens), read `raw_issue_body` and `comments` once during Run #1 Preflight.
+- If `intake_handoff.raw_chars > 12,000`, read only `raw_issue_body` (first ~6,000 chars) and the latest 3–5 author/maintainer comments on Run #1; inspect the full thread only if stuck (`retry >= 2`).
+- If `intake_handoff.path` is `null` (standalone `/builder` run), optionally run best-effort `gh issue view <N> --comments` (skip cleanly if offline).
+- **Strict precedence rule:** `spec-<N>.json` is authoritative for scope, `FR-*`, `AC-*`, `DEC-*`, and `non_goals`. Never silently override a `DEC-*` or pull in `non_goals` from raw comments. If Preflight or a retry uncovers a direct factual contradiction between `spec-<N>.json` and the raw issue/codebase, stop immediately and escalate as `spec_or_env_blocked` citing the exact mismatch.
 
 ### 2. Test-First Atomic Task Loop (`TASK-1..N`)
 
