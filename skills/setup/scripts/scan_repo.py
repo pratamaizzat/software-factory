@@ -77,19 +77,25 @@ LOCAL_TOOLS = [
     "cargo-machete",
     "cargo-llvm-cov",
     "cargo-mutants",
+    "cargo-audit",
     "node",
     "npm",
     "pnpm",
     "yarn",
     "bun",
+    "stryker",
     "python3",
     "pytest",
     "ruff",
     "mypy",
+    "mutmut",
+    "diff-cover",
     "go",
     "golangci-lint",
     "flutter",
     "dart",
+    "semgrep",
+    "trivy",
 ]
 VISUAL_CAPTURE_BINARIES = [
     "playwright",
@@ -372,7 +378,11 @@ def scan_repository(repo_dir: str, *, include_github: bool = True) -> dict[str, 
                     }
                 )
 
-    available_tools = sorted(tool for tool in LOCAL_TOOLS if shutil.which(tool))
+    available_tools_set = {tool for tool in LOCAL_TOOLS if shutil.which(tool)}
+    local_stryker = root / "node_modules" / ".bin" / "stryker"
+    if local_stryker.is_file() and os.access(local_stryker, os.X_OK):
+        available_tools_set.add("stryker")
+    available_tools = sorted(available_tools_set)
     visual_capture_tools = _detect_visual_capture_tools(root)
     detected_ui_globs = sorted(ui_dirs)
     github_info = (

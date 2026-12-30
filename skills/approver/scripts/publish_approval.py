@@ -176,6 +176,15 @@ def render_approval_comment(
             f"| Conditional skipped | `skipped` | {', '.join(f'`review-{r}`' for r in reviews['skipped'])} (no matching files) |"
         )
 
+    local_tool_gaps = gate_result.get("local_tool_gaps") or []
+    if local_tool_gaps:
+        lines.extend(["", "> **Local check gaps (not installed on this machine — still enforced by CI):**"])
+        for gap in local_tool_gaps:
+            if isinstance(gap, dict) and gap.get("tool"):
+                lines.append(
+                    f"> - `{gap['ci_job']}` skipped locally because `{gap['tool']}` is not installed (`{gap.get('install_hint', '')}`)."
+                )
+
     # Tasks
     lines.extend(["", "### Completed Tasks", ""])
     for task in report["tasks"]:
@@ -382,6 +391,8 @@ def publish_approval(
         "label_applied": label_applied,
         "worktree_dir": str(wt_path),
         "worktree_cleaned": worktree_cleaned,
+        "local_tool_gaps": gate_result.get("local_tool_gaps") or [],
+        "newly_available_tools": gate_result.get("newly_available_tools") or [],
         "dry_run": dry_run,
         "warnings": warnings,
         "comment_body": comment_body,

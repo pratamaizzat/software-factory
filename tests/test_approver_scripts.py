@@ -168,6 +168,29 @@ class EvaluateGateTests(unittest.TestCase):
         g_none = ev.evaluate_gate(ui_report, _config(asset_host="none"), capture_tools_detector=lambda _r: ["playwright"])
         self.assertEqual(g_none["evidence_plan"]["mode"], "transcript_only")
 
+    def test_splits_missing_local_tools_into_gaps_and_newly_available(self) -> None:
+        cfg = _config(auto_merge_enabled=True)
+        cfg["checks"]["missing_local_tools"] = [
+            {
+                "tool": "cargo-mutants",
+                "ci_job": "mutants-diff",
+                "install_hint": "cargo install cargo-mutants",
+            },
+            {
+                "tool": "diff-cover",
+                "ci_job": "coverage-diff",
+                "install_hint": "pip install diff-cover",
+            },
+        ]
+        gate = ev.evaluate_gate(
+            _ready_report(["src/app.py"]),
+            cfg,
+            capture_tools_detector=lambda _r: [],
+            tool_checker=lambda tool, _r: tool == "diff-cover",
+        )
+        self.assertEqual([g["tool"] for g in gate["local_tool_gaps"]], ["cargo-mutants"])
+        self.assertEqual([t["tool"] for t in gate["newly_available_tools"]], ["diff-cover"])
+
 
 class UploadEvidenceTests(unittest.TestCase):
     def test_none_mode_skips_upload(self) -> None:
@@ -321,6 +344,29 @@ class PublishApprovalTests(unittest.TestCase):
         self.assertFalse(fb["auto_merge_armed"])
         self.assertTrue(fb["auto_merge_fallback"])
         self.assertTrue(fb["label_applied"])
+
+    def test_publish_renders_local_tool_gaps_note_and_returns_lists(self) -> None:
+        cfg = _config(auto_merge_enabled=True)
+        cfg["checks"]["missing_local_tools"] = [
+            {
+                "tool": "cargo-mutants",
+                "ci_job": "mutants-diff",
+                "install_hint": "cargo install cargo-mutants",
+            }
+        ]
+        report = _ready_report(["src/app.py"])
+        gate = ev.evaluate_gate(
+            report,
+            cfg,
+            capture_tools_detector=lambda _r: [],
+            tool_checker=lambda _tool, _r: False,
+        )
+        res = pub.publish_approval(report, gate, dry_run=True)
+        self.assertEqual([g["tool"] for g in res["local_tool_gaps"]], ["cargo-mutants"])
+        self.assertEqual(res["newly_available_tools"], [])
+        self.assertIn("Local check gaps", res["comment_body"])
+        self.assertIn("mutants-diff", res["comment_body"])
+        self.assertIn("cargo install cargo-mutants", res["comment_body"])
 
 
 if __name__ == "__main__":

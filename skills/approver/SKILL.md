@@ -91,3 +91,8 @@ What `publish_approval.py` performs deterministically:
 ### 5. Final Summary
 
 Report the PR URL, gate decision (`auto_merge` armed vs `human_review` labeled `needs-human-review`), evidence mode used (Before/After visuals vs transcript fallback), and worktree cleanup status.
+
+**After** updating the PR, also check `local_tool_gaps` and `newly_available_tools` returned by `publish_approval.py` (in plain chat text — never invoke a native question/picker tool):
+
+- If **`local_tool_gaps`** is non-empty, tell the user which blocking CI check(s) were **not** verified locally because the tool is missing, show each recommended `install_hint`, and offer: if they install the tool(s), they can either re-run `/setup` or let you directly update `.factory/config.json` and `.factory/check.sh`.
+- If **`newly_available_tools`** is non-empty, note that the previously missing tool(s) are now installed locally and offer to re-run `/setup` or directly update `.factory/config.json` and `.factory/check.sh` to enable them.

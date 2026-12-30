@@ -130,6 +130,13 @@ def detect_visual_capture_tools(root: pathlib.Path) -> list[str]:
     return sorted(found)
 
 
+def _is_tool_installed(tool: str, root: pathlib.Path) -> bool:
+    if shutil.which(tool):
+        return True
+    local_bin = root / "node_modules" / ".bin" / tool
+    return local_bin.is_file() and os.access(local_bin, os.X_OK)
+
+
 def _match_globs(files: list[str], globs: list[str]) -> list[dict[str, Any]]:
     matches: list[dict[str, Any]] = []
     for raw_glob in globs:
@@ -167,6 +174,7 @@ def evaluate_gate(
     repo_dir: str = ".",
     changed_files_override: list[str] | None = None,
     capture_tools_detector: Callable[[pathlib.Path], list[str]] = detect_visual_capture_tools,
+    tool_checker: Callable[[str, pathlib.Path], bool] = _is_tool_installed,
 ) -> dict[str, Any]:
     """Validate build report and deterministically compute gate decision and evidence plan."""
     validate_fn = _load_validate_build_report()
@@ -217,6 +225,25 @@ def evaluate_gate(
     root = pathlib.Path(repo_dir).expanduser().resolve()
     visual_capture_tools = capture_tools_detector(root)
 
+    checks_cfg = config.get("checks") if isinstance(config.get("checks"), dict) else {}
+    declared_missing = checks_cfg.get("missing_local_tools")
+    local_tool_gaps: list[dict[str, str]] = []
+    newly_available_tools: list[dict[str, str]] = []
+    if isinstance(declared_missing, list):
+        for item in declared_missing:
+            if not isinstance(item, dict):
+                continue
+            tool = str(item.get("tool") or "").strip()
+            ci_job = str(item.get("ci_job") or "").strip()
+            install_hint = str(item.get("install_hint") or "").strip()
+            if not tool or not ci_job or not install_hint:
+                continue
+            entry = {"tool": tool, "ci_job": ci_job, "install_hint": install_hint}
+            if tool_checker(tool, root):
+                newly_available_tools.append(entry)
+            else:
+                local_tool_gaps.append(entry)
+
     if not ui_changed_files:
         evidence_mode = "transcript_only"
         evidence_note = "No UI files changed; structured verification transcript is sufficient."
@@ -256,6 +283,8 @@ def evaluate_gate(
         "gate_reasons": gate_reasons,
         "changed_files": changed_files,
         "matched_human_globs": matched_human_globs,
+        "local_tool_gaps": local_tool_gaps,
+        "newly_available_tools": newly_available_tools,
         "evidence_plan": {
             "mode": evidence_mode,
             "blocking": False,

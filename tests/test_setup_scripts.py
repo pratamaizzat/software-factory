@@ -131,8 +131,12 @@ class TestScanRepo(unittest.TestCase):
             pw = local_bin / "playwright"
             pw.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
             pw.chmod(0o755)
+            stryker = local_bin / "stryker"
+            stryker.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            stryker.chmod(0o755)
             profile = scan_repo.scan_repository(str(root), include_github=False)
             self.assertIn("playwright", profile["visual_capture_tools"])
+            self.assertIn("stryker", profile["available_tools"])
 
     def test_scan_typescript_web_repo_and_cli(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -238,6 +242,28 @@ class TestValidateSetup(unittest.TestCase):
         self.assertTrue(
             any("max_check_retries" in e for e in validate_setup.validate_config(bad_retries))
         )
+
+        good_missing = copy.deepcopy(_valid_config())
+        good_missing["checks"]["missing_local_tools"] = [
+            {
+                "tool": "cargo-mutants",
+                "ci_job": "mutants-diff",
+                "install_hint": "cargo install cargo-mutants",
+            }
+        ]
+        self.assertEqual(validate_setup.validate_config(good_missing), [])
+
+        bad_missing_type = copy.deepcopy(_valid_config())
+        bad_missing_type["checks"]["missing_local_tools"] = "cargo-mutants"
+        self.assertTrue(
+            any("missing_local_tools" in e for e in validate_setup.validate_config(bad_missing_type))
+        )
+
+        bad_missing_item = copy.deepcopy(_valid_config())
+        bad_missing_item["checks"]["missing_local_tools"] = [{"tool": "cargo-mutants", "ci_job": ""}]
+        errs_item = validate_setup.validate_config(bad_missing_item)
+        self.assertTrue(any("ci_job" in e for e in errs_item))
+        self.assertTrue(any("install_hint" in e for e in errs_item))
 
     def test_rejects_bad_gitignore_entries(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

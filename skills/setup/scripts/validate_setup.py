@@ -92,6 +92,19 @@ def validate_config(config: Any) -> list[str]:
         _check_str_list(checks.get("fast_steps"), "checks.fast_steps", errors, allow_empty=False)
         _check_str_list(checks.get("full_steps"), "checks.full_steps", errors, allow_empty=False)
         _check_str_list(checks.get("ci_only_skipped"), "checks.ci_only_skipped", errors, allow_empty=True)
+        missing_tools = checks.get("missing_local_tools")
+        if missing_tools is not None:
+            if not isinstance(missing_tools, list):
+                errors.append("`checks.missing_local_tools` must be a list of objects if provided.")
+            else:
+                for idx, item in enumerate(missing_tools):
+                    prefix = f"checks.missing_local_tools[{idx}]"
+                    if not isinstance(item, dict):
+                        errors.append(f"`{prefix}` must be an object.")
+                        continue
+                    for field in ("tool", "ci_job", "install_hint"):
+                        if not _is_non_empty_str(item.get(field)):
+                            errors.append(f"`{prefix}.{field}` must be a non-empty string.")
 
     # reviews
     reviews = config.get("reviews")

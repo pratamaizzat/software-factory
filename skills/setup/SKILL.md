@@ -14,7 +14,7 @@ Scans a target repository once to generate the committed **`.factory/config.json
 
 - **Scoped writes only:** Only creates/updates `.factory/config.json`, `.factory/check.sh`, and the `.factory/runs/` entry in `.gitignore`. Never modifies application source files and never auto-commits.
 - **Direct or delegated:** Run directly in the current session, or delegate to a subagent using [AGENT-BRIEF.md](./AGENT-BRIEF.md) when your host harness supports subagents.
-- **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your own `AGENTS.md` / `CLAUDE.md`.
+- **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your repository convention docs.
 
 ## Steps
 
@@ -29,7 +29,12 @@ Scans a target repository once to generate the committed **`.factory/config.json
 3. **Write `.factory/config.json` (`schema_version: "1.0"`):**
    - `project`: `name`, `stacks`, `default_branch`, `conventions`
    - `issue_tracker`: `default_label` (`"factory"`), `needs_info_label` (`"needs-info"`)
-   - `checks`: `script` (`".factory/check.sh"`), `fast_steps`, `full_steps`, `ci_only_skipped` (heavy CI jobs such as multi-OS matrices or sharded mutation testing)
+   - `checks`: `script` (`".factory/check.sh"`), `fast_steps`, `full_steps`, `ci_only_skipped`, and optional `missing_local_tools`:
+     - Identify blocking PR CI gates from `github.required_status_checks` and `pull_request` workflow jobs (excluding `continue-on-error: true`).
+     - **`fast_steps` (`--fast`):** seconds-long feedback inside `builder`'s per-task loop (format, lint, typecheck, custom guardrail scripts, targeted checks).
+     - **`full_steps` (`--full`):** full local test suite plus **diff-scoped blocking CI gates** whenever the tool is installed locally (e.g., `cargo mutants --in-diff`, `diff-cover`, Stryker `--since`).
+     - **`ci_only_skipped`:** skip **multi-OS / multi-runtime matrices** and **full-repo sweeps** (e.g., sharded mutation runs replaced locally by a diff-scoped gate, nightly/release/deploy jobs), plus blocking CI tools not installed locally.
+     - **`missing_local_tools` (optional):** array of `{"tool": "<bin>", "ci_job": "<job>", "install_hint": "<cmd>"}` for blocking PR CI gates whose tool is absent from `available_tools` so `/approver` can remind the user after updating the PR.
    - `reviews`: `always` (`["code", "security"]`), `conditional` (add `ui` and `ux` triggered by detected `ui_globs` only when `has_ui` is `true`)
    - `builder`: `max_check_retries` (`3`), `max_review_cycles` (`2`)
    - `evidence`: `asset_host` (`"orphan_branch"` with `asset_branch: "factory-assets"` when `has_ui`, `"none"` otherwise; `"custom_command"` supported), `preview_command`
@@ -38,9 +43,14 @@ Scans a target repository once to generate the committed **`.factory/config.json
 4. **Write executable `.factory/check.sh` (`chmod +x`):**
    - Start with `#!/usr/bin/env bash` and `set -euo pipefail`.
    - Accept `--fast` (default) and `--full`, printing clear `==> [step]` banners.
-   - `--fast`: quick checks suitable inside the `builder` retry loop (format, lint, custom guardrail scripts, targeted checks).
-   - `--full`: comprehensive local verification before review and `approver` (full test suite, doc tests, build/coverage).
-   - Use only tools confirmed in `available_tools` (or print clear instructions when an optional `--full` tool is missing).
+   - `--fast`: quick checks suitable inside the `builder` retry loop (format, lint, typecheck, custom guardrail scripts, targeted checks).
+   - `--full`: comprehensive local test suite, doc tests, build/coverage, and **diff-scoped blocking CI gates** (skip multi-OS matrices and full-repo sweeps).
+   - **Diff-scoped safety rails inside `--full`:**
+     - Resolve `BASE_REF="${FACTORY_BASE_REF:-origin/<default_branch>}"`, falling back to `<default_branch>` when the remote ref does not exist.
+     - Guard every diff-scoped step against an **empty diff** (`git diff "$BASE_REF"...HEAD`): if no relevant lines changed, print `==> [<step>] no diff against $BASE_REF; skipping` and continue cleanly (`exit 0`).
+   - **Local tool handling (portable Option A):**
+     - Use tools confirmed in `available_tools`.
+     - For any blocking PR CI gate whose tool is not yet installed locally, record it in `checks.missing_local_tools` (and `ci_only_skipped`) and guard it with `command -v <tool>` in `--full` so it runs automatically once installed, or warns clearly and skips while leaving enforcement to GitHub CI.
 5. **Update `.gitignore` safely:**
    - Ensure `.factory/runs/` is present.
    - If `.gitignore` currently ignores all of `.factory/`, replace `.factory/` with `.factory/runs/` so `.factory/config.json` and `.factory/check.sh` remain trackable.
@@ -56,4 +66,4 @@ Scans a target repository once to generate the committed **`.factory/config.json
    - Confirm it exits `0` cleanly (if a pre-existing failure occurs on `main`, report it clearly instead of modifying application source files).
 8. **Hand back for review & commit:**
    - Leave `.factory/config.json`, `.factory/check.sh`, and `.gitignore` uncommitted for human review.
-   - Summarize: detected stacks, `--fast` steps, `--full` steps, CI-only skipped jobs, conditional UI/UX review triggers, asset hosting mode, detected `visual_capture_tools` (noting that if none are installed on the machine, `/approver` gracefully falls back to structured verification transcripts instead of hard-blocking), and GitHub auto-merge / branch protection readiness.
+   - Summarize: detected stacks, `--fast` steps, `--full` steps (highlighting diff-scoped blocking CI gates), CI-only skipped jobs, any `missing_local_tools` with install hints, conditional UI/UX review triggers, asset hosting mode, detected `visual_capture_tools` (noting that if none are installed on the machine, `/approver` gracefully falls back to structured verification transcripts instead of hard-blocking), and GitHub auto-merge / branch protection readiness.
