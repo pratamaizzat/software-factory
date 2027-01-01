@@ -41,8 +41,9 @@ Transforms the recommended issue from `.factory/runs/intake-handoff.json` (or an
      - **non-empty `alternatives`** (rejected options and why)
 5. **Author `spec-<N>.json` (adaptive sizing):**
    - **Always required:**
+     - `sizing`: `"bug"` or `"feature"` (Compact Spec Mode still sets `sizing` to `"bug"` or `"feature"`, never `"compact"`; run `python3 <skill_dir>/scripts/render_spec.py --example` if a minimal valid JSON skeleton is needed)
      - `problem_statement`, `goals`, and mandatory `non_goals` (explicit out-of-scope guardrail)
-     - **EARS Requirements:** `FR-1..N` (must contain `SHALL`), optional `NFR-1..N` (must contain `SHALL`), optional `EC-1..N` (edge cases)
+     - **EARS Requirements:** `FR-1..N` (must contain `SHALL`), optional `NFR-1..N` (each requires `id`, `category`, and `ears` containing `SHALL`), optional `EC-1..N` (each requires `id`, `trigger`, `expected_behavior`, and `traces_to`)
      - **Acceptance Criteria:** `AC-1..N` in **Given / When / Then** format (every `FR-*` covered by ≥1 `AC-*`)
      - **Technical Design:** `current_behavior`, `proposed_design.summary`, `affected_modules`, `decisions`, and `testing_seams` (`TEST-1..N`, covering every `AC-*`)
      - **Atomic Tasks:** `TASK-1..N` with `traces_to`, target `files`, `verification`, cycle-free `depends_on`, and optional `tdd_mode` (`"strict"` | `"verify_after"` | `"none"`, defaulting to `"strict"`):

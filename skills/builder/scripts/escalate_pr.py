@@ -181,9 +181,15 @@ def escalate_pr(
             raise RuntimeError(f"git push failed: {detail}")
         pushed = True
 
+    if wip_committed and head_commit:
+        report["head_commit"] = head_commit
+        report["escalation"]["wip_pushed"] = pushed
+        rpath.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
     comment_body = render_escalation_comment(report, head_commit=head_commit, pushed=pushed)
 
     comment_posted = False
+    comment_url: str | None = None
     if not dry_run:
         if target_pr is None:
             target_pr = _resolve_open_pr_number(target_repo, branch)
@@ -202,6 +208,11 @@ def escalate_pr(
             detail = comment_res.stderr.strip() or comment_res.stdout.strip() or f"exit code {comment_res.returncode}"
             raise RuntimeError(f"gh pr comment failed: {detail}")
         comment_posted = True
+        for out_line in reversed((comment_res.stdout or "").splitlines()):
+            candidate = out_line.strip()
+            if candidate.startswith(("http://", "https://")):
+                comment_url = candidate
+                break
 
     return {
         "issue_number": issue_num,
@@ -212,6 +223,7 @@ def escalate_pr(
         "head_commit": head_commit,
         "pushed": pushed,
         "comment_posted": comment_posted,
+        "comment_url": comment_url,
         "dry_run": dry_run,
         "comment_body": comment_body,
     }

@@ -114,20 +114,26 @@ def glob_match(path: str, pattern: str) -> bool:
     return bool(_compile_glob(pattern).match(_normalize_posix(path)))
 
 
-def detect_visual_capture_tools(root: pathlib.Path) -> list[str]:
-    """Detect locally installed visual capture tools without failing if none exist."""
-    found: set[str] = set()
+def detect_visual_capture_paths(root: pathlib.Path) -> dict[str, str]:
+    """Detect locally installed visual capture tools and their resolved executable paths."""
+    found: dict[str, str] = {}
     for tool in VISUAL_CAPTURE_BINARIES:
-        if shutil.which(tool):
-            found.add(tool)
+        resolved = shutil.which(tool)
+        if resolved:
+            found[tool] = resolved
     local_bin = root / "node_modules" / ".bin"
     for tool in REPO_LOCAL_CAPTURE_BINS:
         candidate = local_bin / tool
         if candidate.is_file() and os.access(candidate, os.X_OK):
-            found.add(tool)
-    if MACOS_CHROME_PATH.is_file():
-        found.add("google-chrome")
-    return sorted(found)
+            found[tool] = str(candidate)
+    if "google-chrome" not in found and MACOS_CHROME_PATH.is_file():
+        found["google-chrome"] = str(MACOS_CHROME_PATH)
+    return {k: found[k] for k in sorted(found)}
+
+
+def detect_visual_capture_tools(root: pathlib.Path) -> list[str]:
+    """Detect locally installed visual capture tools without failing if none exist."""
+    return sorted(detect_visual_capture_paths(root).keys())
 
 
 def _is_tool_installed(tool: str, root: pathlib.Path) -> bool:
@@ -224,6 +230,8 @@ def evaluate_gate(
 
     root = pathlib.Path(repo_dir).expanduser().resolve()
     visual_capture_tools = capture_tools_detector(root)
+    detected_paths = detect_visual_capture_paths(root)
+    visual_capture_paths = {t: detected_paths[t] for t in visual_capture_tools if t in detected_paths}
 
     checks_cfg = config.get("checks") if isinstance(config.get("checks"), dict) else {}
     declared_missing = checks_cfg.get("missing_local_tools")
@@ -292,6 +300,7 @@ def evaluate_gate(
             "asset_host": asset_host,
             "preview_command": preview_command if has_preview_cmd else None,
             "visual_capture_tools": visual_capture_tools,
+            "visual_capture_paths": visual_capture_paths,
             "note": evidence_note,
         },
     }

@@ -122,6 +122,19 @@ class TestScanRepo(unittest.TestCase):
             )
             self.assertIn("python3", profile["available_tools"])
             self.assertIsInstance(profile["visual_capture_tools"], list)
+            self.assertIsInstance(profile["visual_capture_paths"], dict)
+            self.assertEqual(sorted(profile["visual_capture_paths"].keys()), profile["visual_capture_tools"])
+            self.assertNotIn("python", profile["stacks"])
+
+    def test_scan_detects_bare_python_repo_without_manifest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "src").mkdir()
+            (root / "src" / "app.py").write_text("print('hi')\n", encoding="utf-8")
+            profile = scan_repo.scan_repository(str(root), include_github=False)
+            self.assertEqual(profile["stacks"], ["python"])
+            self.assertIsInstance(profile["visual_capture_paths"], dict)
+            self.assertEqual(sorted(profile["visual_capture_paths"].keys()), profile["visual_capture_tools"])
 
     def test_scan_detects_local_visual_capture_tool(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

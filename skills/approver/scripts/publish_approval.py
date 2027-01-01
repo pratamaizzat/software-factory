@@ -154,9 +154,17 @@ def render_approval_comment(
     # Checks & Reviews Table
     checks = report["checks"]
     reviews = report["reviews"]
+    ext = report.get("extensions") if isinstance(report.get("extensions"), dict) else {}
+    review_mode = ext.get("review_mode")
+    if review_mode == "combined":
+        reviews_heading = "### Checks & Combined Reviews"
+    elif review_mode == "parallel":
+        reviews_heading = "### Checks & Parallel Reviews"
+    else:
+        reviews_heading = "### Checks & Reviews"
     lines.extend(
         [
-            "### Checks & Parallel Reviews",
+            reviews_heading,
             "",
             "| Stage | Status | Details |",
             "|---|---|---|",

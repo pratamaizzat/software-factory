@@ -137,19 +137,24 @@ def _parse_owner_repo(raw: str) -> str | None:
     return None
 
 
-def _detect_visual_capture_tools(root: pathlib.Path) -> list[str]:
-    found: set[str] = set()
+def _detect_visual_capture_paths(root: pathlib.Path) -> dict[str, str]:
+    found: dict[str, str] = {}
     for tool in VISUAL_CAPTURE_BINARIES:
-        if shutil.which(tool):
-            found.add(tool)
+        resolved = shutil.which(tool)
+        if resolved:
+            found[tool] = resolved
     local_bin = root / "node_modules" / ".bin"
     for tool in REPO_LOCAL_CAPTURE_BINS:
         candidate = local_bin / tool
         if candidate.is_file() and os.access(candidate, os.X_OK):
-            found.add(tool)
-    if MACOS_CHROME_PATH.is_file():
-        found.add("google-chrome")
-    return sorted(found)
+            found[tool] = str(candidate)
+    if "google-chrome" not in found and MACOS_CHROME_PATH.is_file():
+        found["google-chrome"] = str(MACOS_CHROME_PATH)
+    return {k: found[k] for k in sorted(found)}
+
+
+def _detect_visual_capture_tools(root: pathlib.Path) -> list[str]:
+    return sorted(_detect_visual_capture_paths(root).keys())
 
 
 def _detect_git_info(root: pathlib.Path) -> dict[str, Any]:
@@ -341,6 +346,7 @@ def scan_repository(repo_dir: str, *, include_github: bool = True) -> dict[str, 
     ui_dirs: set[str] = set()
     conventions: set[str] = set()
     custom_scripts: set[str] = set()
+    has_python_source = False
 
     for current_root, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
@@ -350,6 +356,9 @@ def scan_repository(repo_dir: str, *, include_github: bool = True) -> dict[str, 
         for fname in sorted(files):
             rel_path = fname if str(rel_dir) == "." else (rel_dir / fname).as_posix()
             suffix = pathlib.Path(fname).suffix.lower()
+
+            if suffix == ".py" and not rel_path.startswith((".github/", ".factory/")):
+                has_python_source = True
 
             if suffix in UI_EXTENSIONS:
                 parent_str = rel_dir.as_posix()
@@ -378,12 +387,16 @@ def scan_repository(repo_dir: str, *, include_github: bool = True) -> dict[str, 
                     }
                 )
 
+    if not stacks and has_python_source:
+        stacks.add("python")
+
     available_tools_set = {tool for tool in LOCAL_TOOLS if shutil.which(tool)}
     local_stryker = root / "node_modules" / ".bin" / "stryker"
     if local_stryker.is_file() and os.access(local_stryker, os.X_OK):
         available_tools_set.add("stryker")
     available_tools = sorted(available_tools_set)
-    visual_capture_tools = _detect_visual_capture_tools(root)
+    visual_capture_paths = _detect_visual_capture_paths(root)
+    visual_capture_tools = sorted(visual_capture_paths.keys())
     detected_ui_globs = sorted(ui_dirs)
     github_info = (
         _inspect_github_settings(git_info["repository"], git_info["default_branch"])
@@ -405,6 +418,7 @@ def scan_repository(repo_dir: str, *, include_github: bool = True) -> dict[str, 
         "conventions": sorted(conventions),
         "available_tools": available_tools,
         "visual_capture_tools": visual_capture_tools,
+        "visual_capture_paths": visual_capture_paths,
         "existing_setup": _inspect_existing_setup(root),
         "github": github_info,
     }

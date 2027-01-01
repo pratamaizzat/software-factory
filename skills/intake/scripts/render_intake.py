@@ -459,7 +459,10 @@ def validate_intake_payload(payload: Any) -> list[str]:
                     )
                 evidence = issue.get("close_evidence")
                 if not isinstance(evidence, dict):
-                    errors.append(f"`{prefix}.close_evidence` must be an object.")
+                    errors.append(
+                        f"`{prefix}.close_evidence` must be an object. "
+                        'Hint: provide {"explanation": "...", "duplicate_of": null, "pr_or_commit": null, "codebase_locations": ["path:line"]}.'
+                    )
                 else:
                     if not _is_non_empty_str(evidence.get("explanation")):
                         errors.append(f"`{prefix}.close_evidence.explanation` must be a non-empty string.")
@@ -497,7 +500,8 @@ def validate_intake_payload(payload: Any) -> list[str]:
                 if ni_status in {"draft", "posted", "followup_posted"}:
                     if not _is_non_empty_str(comment_body):
                         errors.append(
-                            f"`{prefix}.comment_body` must be a non-empty string when `needs_info_status` is {ni_status!r}."
+                            f"`{prefix}.comment_body` must be a non-empty string when `needs_info_status` is {ni_status!r}. "
+                            f"Hint: include the posted/drafted comment text containing '{NEEDS_INFO_MARKER_PREFIX}v1 -->'."
                         )
                     elif NEEDS_INFO_MARKER_PREFIX not in comment_body:
                         errors.append(
@@ -507,7 +511,10 @@ def validate_intake_payload(payload: Any) -> list[str]:
                 if comment_url is not None and not isinstance(comment_url, str):
                     errors.append(f"`{prefix}.comment_url` must be a string or null.")
                 if not isinstance(issue.get("label_applied"), bool):
-                    errors.append(f"`{prefix}.label_applied` must be a boolean.")
+                    errors.append(
+                        f"`{prefix}.label_applied` must be a boolean. "
+                        'Hint: set "label_applied": true after applying the needs-info label (or false for draft).'
+                    )
                 if ni_status == "draft":
                     if issue.get("label_applied") is True:
                         errors.append(

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 VALIDATOR_PATH = REPO_ROOT / "skills" / "builder" / "scripts" / "validate_build_report.py"
@@ -239,6 +240,39 @@ class BuildReportAndEscalateTests(unittest.TestCase):
                 check=True,
             )
             self.assertEqual(remote_log.stdout.strip(), "wip(#40): blocked - review cycles exhausted")
+
+            # Verify build report on disk updated head_commit to the new WIP SHA
+            updated_report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(updated_report["head_commit"], res["head_commit"])
+            self.assertTrue(updated_report["escalation"]["wip_pushed"])
+            self.assertIsNone(res["comment_url"])
+
+            # Verify comment_url extraction from mocked gh pr comment stdout
+            orig_run = subprocess.run
+
+            def fake_run(cmd, *args, **kwargs):
+                if isinstance(cmd, list) and cmd[:3] == ["gh", "pr", "comment"]:
+                    return subprocess.CompletedProcess(
+                        cmd,
+                        0,
+                        "https://github.com/acme/demo/pull/99#issuecomment-12345\n",
+                        "",
+                    )
+                return orig_run(cmd, *args, **kwargs)
+
+            with unittest.mock.patch.object(esc.subprocess, "run", side_effect=fake_run):
+                live_res = esc.escalate_pr(
+                    report_path=str(report_path),
+                    worktree_dir=str(repo),
+                    pr_number=99,
+                    skip_push=True,
+                    dry_run=False,
+                )
+            self.assertTrue(live_res["comment_posted"])
+            self.assertEqual(
+                live_res["comment_url"],
+                "https://github.com/acme/demo/pull/99#issuecomment-12345",
+            )
 
     def test_escalate_pr_rejects_non_blocked_report(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:

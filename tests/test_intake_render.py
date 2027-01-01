@@ -207,6 +207,16 @@ class TestV2ValidationAndNormalization(unittest.TestCase):
         errors = render_intake.validate_intake_payload(payload)
         self.assertTrue(any("marker" in e for e in errors))
 
+    def test_actionable_hints_for_close_evidence_comment_body_and_label_applied(self) -> None:
+        payload = _sample_payload()
+        payload["issues"][1]["comment_body"] = None
+        payload["issues"][1]["label_applied"] = "yes"
+        payload["issues"][3]["close_evidence"] = ["src/app.py:1"]
+        errors = render_intake.validate_intake_payload(payload)
+        self.assertTrue(any("close_evidence" in e and "Hint:" in e for e in errors))
+        self.assertTrue(any("comment_body" in e and "Hint:" in e for e in errors))
+        self.assertTrue(any("label_applied" in e and "Hint:" in e for e in errors))
+
     def test_needs_info_draft_validation_and_markdown(self) -> None:
         payload = _sample_payload()
         payload["issues"][1]["needs_info_status"] = "draft"

@@ -141,6 +141,7 @@ class EvaluateGateTests(unittest.TestCase):
         self.assertEqual(gate["matched_human_globs"], [])
         self.assertEqual(gate["evidence_plan"]["mode"], "transcript_only")
         self.assertFalse(gate["evidence_plan"]["blocking"])
+        self.assertIsInstance(gate["evidence_plan"]["visual_capture_paths"], dict)
 
     def test_human_review_on_high_risk_glob_and_disabled_auto_merge(self) -> None:
         report = _ready_report(["src/auth/login.py"])
@@ -288,6 +289,15 @@ class PublishApprovalTests(unittest.TestCase):
         self.assertIn("FR-1", md)
         self.assertIn("AC-1", md)
         self.assertIn("exited immediately without polling", md)
+        self.assertIn("### Checks & Reviews", md)
+
+        report_combined = _ready_report(["web/assets/index.html"])
+        report_combined["extensions"] = {"review_mode": "combined"}
+        self.assertIn("### Checks & Combined Reviews", pub.render_approval_comment(report_combined, gate))
+
+        report_parallel = _ready_report(["web/assets/index.html"])
+        report_parallel["extensions"] = {"review_mode": "parallel"}
+        self.assertIn("### Checks & Parallel Reviews", pub.render_approval_comment(report_parallel, gate))
 
     def test_publish_auto_merge_and_worktree_cleanup_mocked(self) -> None:
         report = _ready_report(["src/app.py"])

@@ -15,7 +15,7 @@ Builds on the lossless `ingest` skill ([fetch_issues.py](../ingest/scripts/fetch
 
 - **No source edits:** Never create, edit, or delete repository source files. Only write `.factory/runs/intake-handoff.json` when `--handoff-out` is requested (never commit `.factory/runs/` artifacts), and only post/update `needs-info` comments & labels via [needs_info_action.py](./scripts/needs_info_action.py). Never auto-close GitHub issues.
 - **Direct or delegated:** Delegate to a fast/lightweight subagent using [AGENT-BRIEF.md](./AGENT-BRIEF.md) when your host harness supports subagents; otherwise execute directly in the current session.
-- **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your own `AGENTS.md` / `CLAUDE.md`.
+- **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your repository convention docs.
 
 ## Steps
 
@@ -40,9 +40,9 @@ Builds on the lossless `ingest` skill ([fetch_issues.py](../ingest/scripts/fetch
      - **Strict owner split (Option A):** Any question that requires the issue author or product owner to decide **must** be classified as `needs_info` and posted on the issue — **never** placed into `spec_handoff.open_decisions`.
      - **Grill rule:** Never ask the author anything the codebase or docs can already answer. Read referenced code/docs first, then ask only 2–5 crisp, numbered questions.
      - **Auto-post & anti-spam rules:**
-       - `no_marker`: post comment + apply `needs-info` label via:
+       - `no_marker`: post comment + apply `needs-info` label via (prefer `--body-file` or single-quoted input over double-quoted `--body "..."` so backticked code/paths like `` `/health` `` are never shell-expanded):
          ```bash
-         python3 <skill_dir>/scripts/needs_info_action.py post --repo <owner/repo> --issue <N> --body "<questions>"
+         python3 <skill_dir>/scripts/needs_info_action.py post --repo <owner/repo> --issue <N> --body-file .factory/runs/needs-info-<N>.md
          ```
        - `awaiting_reply`: **do not re-comment**; keep `needs_info_status: "awaiting_reply"`.
        - `has_new_replies`: re-evaluate using the full thread (whether the replier is the author or someone else). If resolved, run `resolve` to remove `needs-info` and reclassify (`solve` / `close`). If bystander noise ("+1") leaves questions unanswered, keep `awaiting_reply` without commenting. If the author or a collaborator (`OWNER`/`MEMBER`/`COLLABORATOR`) gave a partial answer, post at most one follow-up with `--allow-followup`.

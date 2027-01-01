@@ -45,7 +45,7 @@ Save the JSON output to `.factory/runs/gate-<N>.json`.
 
 Follow `evidence_plan.mode` without hard-blocking:
 
-- **Tier 1 — Before & After visual capture:** When `evidence_plan.mode` is `before_and_after_visual` (and a capture tool works locally), capture **Before** screenshots/GIF on `default_branch` and **After** screenshots/GIF on `factory/issue-<N>` into `.factory/runs/evidence/issue-<N>/` using labels `before-<view>` and `after-<view>`.
+- **Tier 1 — Before & After visual capture:** When `evidence_plan.mode` is `before_and_after_visual` (and a capture tool works locally), capture **Before** screenshots/GIF on `default_branch` and **After** screenshots/GIF on `factory/issue-<N>` into `.factory/runs/evidence/issue-<N>/` using labels `before-<view>` and `after-<view>`. Prefer resolved executable paths from `evidence_plan.visual_capture_paths` when present (e.g. desktop Chrome app bundles), and pass `--user-data-dir=<evidence_dir>/chrome-profile` when running headless Chrome in restricted environments.
 - **Tier 2 — After-only visual capture:** If Before capture cannot run cleanly (e.g., new screen or base branch preview failure), keep After screenshots and record a clear `visual_note` explaining why Before was omitted.
 - **Tier 3 — Structured transcript fallback:** If no visual capture tools are installed (`transcript_fallback_no_capture_tool`), capture fails, or no UI files changed (`transcript_only`), assemble a concise `transcript` summarizing key verification commands/outputs plus a transparent `visual_note` when UI files changed without screenshots.
 
