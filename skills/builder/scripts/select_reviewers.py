@@ -2,7 +2,8 @@
 """Deterministic standalone reviewer selector for the software-factory builder skill.
 
 Matches changed files against `.factory/config.json` `reviews.conditional[].globs`
-and outputs which standalone review skills should run in parallel.
+and outputs which standalone review skills should run and whether to use
+`combined` (standard diff) or `parallel` (high-risk/large diff) review mode.
 Uses only the Python standard library and `git`.
 """
 
@@ -16,6 +17,8 @@ import re
 import subprocess
 import sys
 from typing import Any
+
+DEFAULT_PARALLEL_DIFF_LINE_THRESHOLD = 300
 
 
 def _run_git(args: list[str], cwd: pathlib.Path) -> subprocess.CompletedProcess[str]:
@@ -156,16 +159,78 @@ def _load_config(worktree: pathlib.Path, config_override: str | None) -> dict[st
     )
 
 
+def _count_file_lines(path: pathlib.Path) -> int:
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return 0
+    if b"\x00" in data[:8192]:
+        return 0
+    if not data:
+        return 0
+    return data.count(b"\n") + (0 if data.endswith(b"\n") else 1)
+
+
+def collect_diff_changed_lines(
+    worktree: pathlib.Path,
+    base_ref: str,
+    *,
+    include_working_tree: bool = False,
+) -> int:
+    """Return total added + deleted non-binary lines against `base_ref`."""
+    diff_args = ["diff", "--numstat", base_ref] if include_working_tree else ["diff", "--numstat", f"{base_ref}...HEAD"]
+    res = _run_git(diff_args, worktree)
+    if res.returncode != 0 and not include_working_tree:
+        res = _run_git(["diff", "--numstat", base_ref, "HEAD"], worktree)
+    if res.returncode != 0:
+        detail = res.stderr.strip() or res.stdout.strip() or "unknown error"
+        raise RuntimeError(f"git diff --numstat against {base_ref!r} failed: {detail}")
+
+    total = 0
+    for line in res.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 3:
+            continue
+        add_s, del_s = parts[0].strip(), parts[1].strip()
+        if add_s == "-" or del_s == "-":
+            continue
+        if add_s.isdigit():
+            total += int(add_s)
+        if del_s.isdigit():
+            total += int(del_s)
+
+    if include_working_tree:
+        untracked = _run_git(["ls-files", "--others", "--exclude-standard"], worktree)
+        if untracked.returncode == 0:
+            for rel in untracked.stdout.splitlines():
+                rel_clean = rel.strip()
+                if rel_clean:
+                    total += _count_file_lines(worktree / rel_clean)
+
+    return total
+
+
 def select_reviewers(
     config: dict[str, Any],
     changed_files: list[str],
     *,
     base_ref: str = "",
+    diff_changed_lines: int | None = None,
 ) -> dict[str, Any]:
-    """Deterministically select always-on and glob-triggered conditional reviewers."""
+    """Deterministically select always-on and glob-triggered conditional reviewers and review mode."""
     reviews_cfg = config.get("reviews") if isinstance(config.get("reviews"), dict) else {}
     always_list = reviews_cfg.get("always") if isinstance(reviews_cfg.get("always"), list) else ["code", "security"]
     conditional_list = reviews_cfg.get("conditional") if isinstance(reviews_cfg.get("conditional"), list) else []
+
+    raw_threshold = reviews_cfg.get("parallel_diff_line_threshold")
+    if isinstance(raw_threshold, int) and not isinstance(raw_threshold, bool) and raw_threshold >= 1:
+        threshold = raw_threshold
+    else:
+        threshold = DEFAULT_PARALLEL_DIFF_LINE_THRESHOLD
+
+    approver_cfg = config.get("approver") if isinstance(config.get("approver"), dict) else {}
+    raw_human_globs = approver_cfg.get("require_human_globs") if isinstance(approver_cfg.get("require_human_globs"), list) else []
+    human_globs = [g.strip() for g in raw_human_globs if isinstance(g, str) and g.strip()]
 
     norm_files = sorted({_normalize_posix(f) for f in changed_files if isinstance(f, str) and f.strip()})
     selected: list[dict[str, Any]] = []
@@ -220,11 +285,42 @@ def select_reviewers(
                 }
             )
 
+    matched_human_globs = sorted({g for g in human_globs if any(glob_match(f, g) for f in norm_files)})
+    matched_human_files = sorted({f for f in norm_files if any(glob_match(f, g) for g in human_globs)})
+
+    escalation_reasons: list[str] = []
+    if matched_human_files:
+        escalation_reasons.append(
+            f"changed files matched approver.require_human_globs ({', '.join(matched_human_globs)})"
+        )
+    if diff_changed_lines is not None and diff_changed_lines > threshold:
+        escalation_reasons.append(
+            f"diff size ({diff_changed_lines} changed lines) exceeds parallel threshold ({threshold})"
+        )
+
+    if escalation_reasons and len(selected) > 1:
+        review_mode = "parallel"
+        review_mode_reasons = escalation_reasons
+    else:
+        review_mode = "combined"
+        if len(selected) <= 1:
+            review_mode_reasons = ["only one reviewer selected"]
+        else:
+            review_mode_reasons = [
+                f"standard diff (no approver.require_human_globs matched and changed lines within threshold {threshold})"
+            ]
+
     return {
         "base_ref": base_ref,
         "changed_files": norm_files,
         "selected_reviewers": selected,
         "skipped_reviewers": skipped,
+        "review_mode": review_mode,
+        "review_mode_reasons": review_mode_reasons,
+        "diff_changed_lines": diff_changed_lines,
+        "parallel_diff_line_threshold": threshold,
+        "matched_human_globs": matched_human_globs,
+        "matched_human_files": matched_human_files,
     }
 
 
@@ -245,6 +341,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional JSON file containing a list of changed file paths (bypasses git diff).",
     )
+    parser.add_argument(
+        "--diff-lines",
+        type=int,
+        default=None,
+        help="Optional explicit total changed line count (additions + deletions).",
+    )
     return parser
 
 
@@ -256,6 +358,12 @@ def main(argv: list[str] | None = None) -> int:
         config = _load_config(worktree, args.config)
         project_cfg = config.get("project") if isinstance(config.get("project"), dict) else {}
         base_branch = args.base or str(project_cfg.get("default_branch") or "main")
+
+        diff_changed_lines: int | None = None
+        if args.diff_lines is not None:
+            if args.diff_lines < 0:
+                raise ValueError("--diff-lines must be >= 0.")
+            diff_changed_lines = args.diff_lines
 
         if args.changed_files_json:
             raw = json.loads(pathlib.Path(args.changed_files_json).read_text(encoding="utf-8"))
@@ -270,8 +378,19 @@ def main(argv: list[str] | None = None) -> int:
                 base_ref,
                 include_working_tree=args.include_working_tree,
             )
+            if diff_changed_lines is None:
+                diff_changed_lines = collect_diff_changed_lines(
+                    worktree,
+                    base_ref,
+                    include_working_tree=args.include_working_tree,
+                )
 
-        result = select_reviewers(config, changed_files, base_ref=base_ref)
+        result = select_reviewers(
+            config,
+            changed_files,
+            base_ref=base_ref,
+            diff_changed_lines=diff_changed_lines,
+        )
     except Exception as exc:  # noqa: BLE001
         print(f"error: {exc}", file=sys.stderr)
         return 1

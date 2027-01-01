@@ -287,6 +287,46 @@ class TestSpecRenderingAndCli(unittest.TestCase):
         self.assertIn("Embedded JSON omitted", md)
         self.assertIn(".factory/runs/spec-39.json", md)
         self.assertNotIn('"schema_version": "1.0"', md)
+        self.assertNotIn('"schema_version":"1.0"', md)
+
+    def test_embedded_json_is_minified_and_round_trips_while_spec_out_is_pretty(self) -> None:
+        spec = rs.normalize_spec_payload(_sample_spec())
+        md = rs.render_pr_body(spec, embed_json=True)
+        pretty = json.dumps(spec, indent=2, ensure_ascii=False)
+        compact = json.dumps(spec, separators=(",", ":"), ensure_ascii=False)
+        self.assertLess(len(compact), len(pretty))
+        self.assertIn(f"```json\n{compact}\n```", md)
+
+        pw_path = pathlib.Path(__file__).resolve().parents[1] / "skills" / "builder" / "scripts" / "prepare_worktree.py"
+        pw_spec = importlib.util.spec_from_file_location("builder_prepare_worktree_rt", pw_path)
+        assert pw_spec and pw_spec.loader
+        pw_mod = importlib.util.module_from_spec(pw_spec)
+        sys.modules["builder_prepare_worktree_rt"] = pw_mod
+        pw_spec.loader.exec_module(pw_mod)
+        extracted = pw_mod.extract_spec_from_pr_body(md)
+        self.assertEqual(extracted, spec)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            spec_out = pathlib.Path(tmp) / "spec-39.json"
+            body_out = pathlib.Path(tmp) / "pr-body-39.md"
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT_PATH),
+                    "--spec-out",
+                    str(spec_out),
+                    "--pr-body-out",
+                    str(body_out),
+                    "--validate-only",
+                ],
+                input=json.dumps(spec),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn('\n  "schema_version": "1.0"', spec_out.read_text(encoding="utf-8"))
+            self.assertIn(compact, body_out.read_text(encoding="utf-8"))
 
     def test_cli_outputs_files_and_validates(self) -> None:
         raw = json.dumps(_sample_spec())

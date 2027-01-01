@@ -686,7 +686,7 @@ def render_pr_body(
     if not embed_json:
         return base_body
 
-    raw_json = json.dumps(payload, indent=2, ensure_ascii=False)
+    raw_json = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
     fence = _fence_for(raw_json)
     summary_label = f"Machine Spec (JSON — spec-{payload['number']}.json)"
     with_json = "\n".join(

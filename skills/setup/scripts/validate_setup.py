@@ -124,6 +124,9 @@ def validate_config(config: Any) -> list[str]:
                 if not _is_non_empty_str(item.get("reviewer")):
                     errors.append(f"`{prefix}.reviewer` must be a non-empty string.")
                 _check_str_list(item.get("globs"), f"{prefix}.globs", errors, allow_empty=False)
+        threshold = reviews.get("parallel_diff_line_threshold")
+        if threshold is not None and (not _is_non_bool_int(threshold) or threshold < 1):
+            errors.append("`reviews.parallel_diff_line_threshold` must be an integer >= 1 if provided.")
 
     # builder
     builder = config.get("builder")

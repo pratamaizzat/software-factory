@@ -265,6 +265,18 @@ class TestValidateSetup(unittest.TestCase):
         self.assertTrue(any("ci_job" in e for e in errs_item))
         self.assertTrue(any("install_hint" in e for e in errs_item))
 
+        good_threshold = copy.deepcopy(_valid_config())
+        good_threshold["reviews"]["parallel_diff_line_threshold"] = 250
+        self.assertEqual(validate_setup.validate_config(good_threshold), [])
+
+        for bad_val in (0, "300", True):
+            bad_threshold = copy.deepcopy(_valid_config())
+            bad_threshold["reviews"]["parallel_diff_line_threshold"] = bad_val
+            self.assertTrue(
+                any("parallel_diff_line_threshold" in e for e in validate_setup.validate_config(bad_threshold)),
+                f"Expected rejection for {bad_val!r}",
+            )
+
     def test_rejects_bad_gitignore_entries(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)

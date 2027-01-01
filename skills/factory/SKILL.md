@@ -63,7 +63,7 @@ Sequential **live** end-to-end orchestrator for the software factory: **`ingest`
    - Follow [`../builder/SKILL.md`](../builder/SKILL.md) for issue `#<N>`:
      - `prepare_worktree.py prepare --issue <N> --repo-dir .`
      - Test-first (Red-Green) atomic commit per `TASK-N` in DAG order, bounded `.factory/check.sh --fast`/`--full` retry loops.
-     - `select_reviewers.py` + parallel standalone reviews (`review-code`, `review-security`, conditional `review-ui`/`review-ux`), validated with `validate_build_report.py validate-review`.
+     - `select_reviewers.py` + standalone reviews (`review-code`, `review-security`, conditional `review-ui`/`review-ux`) executed in `combined` or `parallel` mode per `review_mode`, validated with `validate_build_report.py validate-review`.
      - If `status == "blocked"`, `builder` commits/pushes WIP and posts the structured escalation comment via `escalate_pr.py --commit-wip`. **Stop here** — do **not** run Stage 5 (`approver`).
      - If `status == "ready_for_approval"`, push the branch and write `.factory/runs/build-report-<N>.json`.
 

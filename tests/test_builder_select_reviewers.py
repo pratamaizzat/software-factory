@@ -38,6 +38,9 @@ def _config_with_ui() -> dict:
                 {"reviewer": "ux", "globs": ["crates/gate-inbound/assets/**", "**/*.html", "**/*.tsx"]},
             ],
         },
+        "approver": {
+            "require_human_globs": ["crates/gate-core/src/domain/**", "src/auth/**"],
+        },
     }
 
 
@@ -96,12 +99,95 @@ class SelectReviewersTests(unittest.TestCase):
 
             changed = sel.collect_changed_files(repo, "main")
             self.assertEqual(changed, ["styles.css"])
-            result = sel.select_reviewers(_config_with_ui(), changed, base_ref="main")
+            changed_lines = sel.collect_diff_changed_lines(repo, "main")
+            self.assertEqual(changed_lines, 1)
+            result = sel.select_reviewers(
+                _config_with_ui(),
+                changed,
+                base_ref="main",
+                diff_changed_lines=changed_lines,
+            )
             self.assertEqual(
                 [r["reviewer"] for r in result["selected_reviewers"]],
                 ["code", "security", "ui"],
             )
             self.assertEqual([r["reviewer"] for r in result["skipped_reviewers"]], ["ux"])
+            self.assertEqual(result["review_mode"], "combined")
+            self.assertEqual(result["diff_changed_lines"], 1)
+            self.assertEqual(result["parallel_diff_line_threshold"], 300)
+
+            cli_res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT_PATH),
+                    "--worktree",
+                    str(repo),
+                    "--base",
+                    "main",
+                    "--diff-lines",
+                    "350",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(cli_res.returncode, 0, cli_res.stderr)
+            cli_data = json.loads(cli_res.stdout)
+            self.assertEqual(cli_data["review_mode"], "parallel")
+            self.assertEqual(cli_data["diff_changed_lines"], 350)
+
+    def test_review_mode_combined_for_standard_small_diff(self) -> None:
+        result = sel.select_reviewers(
+            _config_with_ui(),
+            ["src/utils.py", "tests/test_utils.py"],
+            base_ref="origin/main",
+            diff_changed_lines=120,
+        )
+        self.assertEqual(result["review_mode"], "combined")
+        self.assertEqual(result["matched_human_globs"], [])
+        self.assertEqual(result["matched_human_files"], [])
+        self.assertEqual(result["parallel_diff_line_threshold"], 300)
+        self.assertEqual(result["diff_changed_lines"], 120)
+
+    def test_review_mode_parallel_on_require_human_globs(self) -> None:
+        result = sel.select_reviewers(
+            _config_with_ui(),
+            ["crates/gate-core/src/domain/policy.rs"],
+            base_ref="origin/main",
+            diff_changed_lines=5,
+        )
+        self.assertEqual(result["review_mode"], "parallel")
+        self.assertEqual(result["matched_human_globs"], ["crates/gate-core/src/domain/**"])
+        self.assertEqual(result["matched_human_files"], ["crates/gate-core/src/domain/policy.rs"])
+        self.assertTrue(any("require_human_globs" in r for r in result["review_mode_reasons"]))
+
+    def test_review_mode_parallel_on_diff_line_threshold_and_override(self) -> None:
+        cfg = _config_with_ui()
+        res_default = sel.select_reviewers(
+            cfg,
+            ["src/feature.py"],
+            base_ref="origin/main",
+            diff_changed_lines=301,
+        )
+        self.assertEqual(res_default["review_mode"], "parallel")
+        self.assertTrue(any("301" in r for r in res_default["review_mode_reasons"]))
+
+        cfg["reviews"]["parallel_diff_line_threshold"] = 50
+        res_override = sel.select_reviewers(
+            cfg,
+            ["src/feature.py"],
+            base_ref="origin/main",
+            diff_changed_lines=60,
+        )
+        self.assertEqual(res_override["review_mode"], "parallel")
+        self.assertEqual(res_override["parallel_diff_line_threshold"], 50)
+        res_under = sel.select_reviewers(
+            cfg,
+            ["src/feature.py"],
+            base_ref="origin/main",
+            diff_changed_lines=50,
+        )
+        self.assertEqual(res_under["review_mode"], "combined")
 
 
 if __name__ == "__main__":

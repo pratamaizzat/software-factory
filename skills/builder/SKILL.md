@@ -62,21 +62,24 @@ After all `TASK-N` items are committed, run `<check_script> --full` inside the w
 - On failure, fix the root cause (keeping tests honest), commit `fix(#<N>): resolve full check failure`, and re-run `<check_script> --full`.
 - If `max_check_retries` is exhausted, jump to **Step 6 (Escalation)**.
 
-### 4. Parallel Standalone Review Loop
+### 4. Standalone Review Loop
 
-Deterministically select which standalone review skills apply to the branch diff:
+Deterministically select which standalone review skills apply to the branch diff and whether to run them in `combined` or `parallel` mode:
 
 ````bash
 python3 <skill_dir>/scripts/select_reviewers.py \
   --worktree <worktree_dir>
 ````
 
-- Always runs `review-code` and `review-security`.
-- Runs `review-ui` and `review-ux` only when changed files match `.factory/config.json` `reviews.conditional[].globs`.
+- Always selects `review-code` and `review-security`.
+- Selects `review-ui` and `review-ux` only when changed files match `.factory/config.json` `reviews.conditional[].globs`.
+- Emits `review_mode`:
+  - **`"combined"` (standard diffs — no `approver.require_human_globs` matched and `diff_changed_lines <= parallel_diff_line_threshold`, default `300`):** Invoke **one** read-only review pass/subagent that loads the diff, spec, and every selected skill's `SKILL.md` + `AGENT-BRIEF.md` once in a single shared context, avoiding cold-context cache misses across multiple reviewers. It still writes **one separate canonical verdict JSON file per selected reviewer** (`.factory/runs/reviews/issue-<N>-<reviewer>.json`).
+  - **`"parallel"` (high-risk or large diffs — matches `approver.require_human_globs` or exceeds `parallel_diff_line_threshold`):** Invoke one dedicated read-only subagent per selected reviewer **in parallel** for independent scrutiny.
 
 For each review cycle (`1..max_review_cycles`):
 
-1. Invoke selected standalone skills (`review-code`, `review-security`, and optional `review-ui`/`review-ux`) **in parallel** (read-only) against `<worktree_dir>`, `<base_ref>...HEAD`, and `.factory/runs/spec-<N>.json`. Save each verdict JSON under `.factory/runs/reviews/issue-<N>-<reviewer>.json`.
+1. Run the selected standalone skills (`review-code`, `review-security`, and optional `review-ui`/`review-ux`) read-only against `<worktree_dir>`, `<base_ref>...HEAD`, and `.factory/runs/spec-<N>.json` according to `review_mode` (`combined` single shared-context pass vs. `parallel` dedicated subagents). Save each verdict JSON under `.factory/runs/reviews/issue-<N>-<reviewer>.json`.
    - **Scoped re-reviews on cycle `2+`:** After fixing blockers and passing `--full`, only re-run reviewers that returned `changes_requested` plus any reviewer whose diff scope/globs match files newly modified by the fix commit. Retain passing verdicts from unaffected reviewers instead of re-invoking them.
 2. Validate every verdict JSON:
    ````bash

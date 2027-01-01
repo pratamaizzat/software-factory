@@ -84,4 +84,4 @@ Transforms the recommended issue from `.factory/runs/intake-handoff.json` (or an
 ## Draft PR Structure
 
 - **Always visible:** `Closes #<N>`, Problem Statement, Goals & Non-Goals, Requirements (EARS), Acceptance Criteria (`Given / When / Then`), **Decisions & Evidence**, Implementation Tasks checklist (`TASK-1..N`).
-- **Collapsible `<details>`:** Technical Design (Current vs. Proposed, Mermaid diagram if present, Affected Modules table, Data/Migration, Security/Rollout), Verification & Testing Seams (`TEST-1..N`), Machine Spec (`spec-<N>.json` embedded when under 65,000 chars).
+- **Collapsible `<details>`:** Technical Design (Current vs. Proposed, Mermaid diagram if present, Affected Modules table, Data/Migration, Security/Rollout), Verification & Testing Seams (`TEST-1..N`), Machine Spec (minified `spec-<N>.json` embedded when under 65,000 chars).
