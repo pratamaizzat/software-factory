@@ -2,5 +2,12 @@
   "name": "software-factory",
   "displayName": "Software Factory",
   "version": "0.1.0",
-  "description": "Starter plugin for software factory workflows, rules, skills, and hooks."
+  "description": "Autonomous, harness-neutral GitHub issue-to-PR pipeline plugin with setup, triage, EARS specs, worktree TDD builder, parallel reviews, and merge gating.",
+  "author": {
+    "name": "pratamaizzat",
+    "url": "https://github.com/pratamaizzat"
+  },
+  "homepage": "https://github.com/pratamaizzat/software-factory",
+  "repository": "https://github.com/pratamaizzat/software-factory",
+  "logo": "assets/logo.svg"
 }

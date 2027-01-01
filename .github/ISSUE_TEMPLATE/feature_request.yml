@@ -1,0 +1,33 @@
+name: Feature Request
+description: Propose a new capability, workflow improvement, or enhancement
+labels:
+  - enhancement
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What limitation or friction are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired behavior, interface, or workflow change.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Affected Skills / Scope
+      description: List relevant skills, scripts, or config keys.
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Describe any other approaches you considered.
+    validations:
+      required: false

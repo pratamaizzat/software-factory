@@ -1,120 +1,167 @@
-# Software Factory Plugin
+# Software Factory
 
-Starter Antigravity plugin bundling rules, a skill, and a disabled lifecycle hook for software factory workflows.
+[![CI](https://github.com/pratamaizzat/software-factory/actions/workflows/ci.yml/badge.svg)](https://github.com/pratamaizzat/software-factory/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776ab.svg)](https://www.python.org/)
 
-## Directory Layout
+An autonomous, harness-neutral GitHub issue-to-PR pipeline packaged as portable agent skills and deterministic, stdlib-only Python helper scripts. It takes labeled GitHub issues from lossless ingestion and triage through EARS specifications, isolated worktree TDD builds, standalone code/security/UI/UX reviews, visual proof upload, and safe Draft-to-Ready merge gating.
+
+## When to Use It
+
+| Workflow | Recommended Approach | Why |
+| --- | --- | --- |
+| Interactive coding at your keyboard | Direct session + `./.factory/check.sh --full` | Faster and cheaper; you act as the reviewer and merge gate. |
+| Unattended / async issue-to-PR automation | **`/factory`** pipeline | Adds lossless triage, `NEEDS-INFO` anti-spam comments, `require_human_globs` overrides, visual proof hosting, slow-CI-safe `--auto` merge, and Draft PR escalation. |
+
+## Pipeline Overview
+
+```mermaid
+flowchart LR
+    S["/setup"] --> I["/ingest"]
+    I --> T["/intake"]
+    T --> C["Human Checkpoint"]
+    C --> W["/spec-writer"]
+    W --> B["/builder"]
+    B --> R["review-*"]
+    R --> B
+    B --> A["/approver"]
+```
+
+- **Repository Setup (`/setup`):** Scans stacks, CI checks, local capture tools, and GitHub settings to generate committed `.factory/config.json` and `.factory/check.sh`.
+- **Triage (`/ingest` -> `/intake`):** Losslessly fetches issues, verifies duplicates/already-fixed items against the codebase, posts/resolves `NEEDS-INFO` comments with anti-spam markers, and emits a grounded handoff.
+- **Specification (`/spec-writer`):** Turns the selected issue into EARS requirements, `Given/When/Then` acceptance criteria, decisions with evidence, and atomic tasks on a Draft PR.
+- **Build & Review (`/builder` + `review-*`):** Implements tasks in an isolated git worktree with per-task `tdd_mode`, runs bounded check loops, executes `combined` or `parallel` read-only reviews, and escalates cleanly on retry exhaustion.
+- **Approval Gate (`/approver`):** Evaluates risk globs, attaches Before/After visual proof when available (3-tier non-blocking fallback), flips Draft -> Ready, arms `gh pr merge --auto` or labels `needs-human-review`, and cleans up the worktree.
+
+## Included Skills
+
+| Skill | Purpose | Standalone |
+| --- | --- | --- |
+| `factory` | End-to-end live orchestrator (`ingest` -> `intake` -> checkpoint -> `spec-writer` -> `builder` -> `approver`). | Pipeline orchestrator |
+| `setup` | Scans the repository and generates `.factory/config.json` and `.factory/check.sh`. | Yes |
+| `ingest` | Losslessly fetches and normalizes GitHub issues via GraphQL. | Yes |
+| `intake` | Verifies issues, assigns dispositions, handles `NEEDS-INFO`, and creates `spec_handoff`. | Yes |
+| `spec-writer` | Produces EARS specifications, traceability, decisions, and Draft PRs. | Yes |
+| `builder` | Executes spec tasks in isolated worktrees with checks, reviews, and escalation. | Yes |
+| `approver` | Captures/uploads proof, evaluates merge gates, flips Draft -> Ready, and cleans up. | Yes |
+| `review-code` | Read-only code quality, spec compliance, and test review. | Yes |
+| `review-security` | Read-only security, auth/authz, injection, and secret-leak review. | Yes |
+| `review-ui` | Read-only visual UI, layout, token, and responsive review. | Yes |
+| `review-ux` | Read-only UX flow, microcopy, feedback state, and accessibility review. | Yes |
+
+## Prerequisites
+
+- **Git**
+- **GitHub CLI (`gh`)** — authenticated (`gh auth status`) for live issue and PR operations
+- **Python `>= 3.10`** — standard library only (zero `pip` dependencies)
+
+## Installation
+
+### Google Antigravity
+
+Install directly via the Antigravity CLI:
+
+```bash
+agy plugin install https://github.com/pratamaizzat/software-factory
+```
+
+Or install from a local clone:
+
+```bash
+agy plugin install ./software-factory
+```
+
+To register the plugin in place, add its parent directory to `~/.gemini/config/plugins.json` (global) or `.agents/plugins.json` (workspace):
+
+```json
+{
+  "entries": [
+    {
+      "path": "<path-to-plugins-dir>"
+    }
+  ]
+}
+```
+
+### Other Agent Harnesses (Skills CLI, Claude Code, OpenAI Codex)
+
+All skills follow a harness-neutral pure-skills structure (minimal `name`/`description` frontmatter, vendor-free `AGENT-BRIEF.md`, stdlib-only Python scripts, and plain-chat checkpoints). Cross-harness packaging and live smoke testing are tracked in:
+
+- [#6](https://github.com/pratamaizzat/software-factory/issues/6) — `npx skills@latest add pratamaizzat/software-factory` packaging
+- [#7](https://github.com/pratamaizzat/software-factory/issues/7) — Claude Code and OpenAI Codex compatibility verification
+
+## Quickstart
+
+1. **Configure a target repository once:**
+
+   ```text
+   /setup
+   ```
+
+   Commit the generated `.factory/config.json` and `.factory/check.sh` (keep `.factory/runs/` in `.gitignore`).
+
+2. **Run the full pipeline on `factory`-labeled issues:**
+
+   ```text
+   /factory
+   ```
+
+3. **Or invoke individual skills standalone:**
+
+   ```text
+   /intake
+   /review-code
+   /review-security
+   ```
+
+## Repository Layout
 
 ```text
 software-factory/
 ├── plugin.json                        # Plugin manifest
-├── hooks.json                         # Lifecycle hooks (must live at plugin root)
-├── rules/
-│   └── AGENTS.md                      # Always-on plugin rules
+├── assets/
+│   └── logo.svg                       # Plugin icon
 ├── skills/
-│   ├── factory/
-│   │   ├── AGENT-BRIEF.md             # Harness-neutral full-pipeline orchestrator brief
-│   │   └── SKILL.md                   # End-to-end ingest -> intake -> [checkpoint] -> spec-writer -> builder -> approver
-│   ├── ingest/
-│   │   ├── AGENT-BRIEF.md             # Harness-neutral read-only subagent brief
-│   │   ├── SKILL.md                   # GitHub issue intake & filtering skill
-│   │   └── scripts/
-│   │       └── fetch_issues.py        # Deterministic GraphQL fetcher (JSON/Markdown)
-│   ├── setup/
-│   │   ├── AGENT-BRIEF.md             # Harness-neutral setup engineer brief
-│   │   ├── SKILL.md                   # Repo scan, .factory/config.json & check.sh generator
-│   │   └── scripts/
-│   │       ├── scan_repo.py           # Manifest, CI, UI, tools & GitHub settings scanner
-│   │       └── validate_setup.py      # Config, check.sh syntax & .gitignore validator
-│   ├── intake/
-│   │   ├── AGENT-BRIEF.md             # Harness-neutral intake analyst brief
-│   │   ├── SKILL.md                   # Verification, dispositions, NEEDS-INFO & handoff skill
-│   │   └── scripts/
-│   │       ├── needs_info_action.py   # NEEDS-INFO marker, reply check & comment/label helper
-│   │       └── render_intake.py       # Intake v2 JSON validator, Markdown renderer & handoff writer
-│   ├── spec-writer/
-│   │   ├── AGENT-BRIEF.md             # Harness-neutral spec writer brief
-│   │   ├── SKILL.md                   # EARS requirements, design, decisions & Draft PR skill
-│   │   └── scripts/
-│   │       ├── publish_draft_pr.py    # Isolated worktree branch & Draft PR publisher/updater
-│   │       └── render_spec.py         # Spec JSON validator, traceability & Draft PR renderer
-│   ├── builder/
-│   │   ├── AGENT-BRIEF.md             # Harness-neutral software builder brief
-│   │   ├── SKILL.md                   # Worktree TDD builder, check loop, parallel reviews & escalation
-│   │   └── scripts/
-│   │       ├── escalate_pr.py         # WIP push & structured Draft PR escalation comment helper
-│   │       ├── prepare_worktree.py    # Isolated worktree setup, DAG sort & TEST-* seam mapper
-│   │       ├── select_reviewers.py    # Diff glob matcher selecting standalone review skills
-│   │       └── validate_build_report.py # Review verdict & generic build-report validator/renderer
-│   ├── review-code/
-│   │   ├── AGENT-BRIEF.md             # Read-only code reviewer brief
-│   │   └── SKILL.md                   # Standalone & pipeline code/spec/test review skill
-│   ├── review-security/
-│   │   ├── AGENT-BRIEF.md             # Read-only security reviewer brief
-│   │   └── SKILL.md                   # Standalone & pipeline security audit skill
-│   ├── review-ui/
-│   │   ├── AGENT-BRIEF.md             # Read-only UI reviewer brief
-│   │   └── SKILL.md                   # Standalone & pipeline visual UI review skill
-│   ├── review-ux/
-│   │   ├── AGENT-BRIEF.md             # Read-only UX/accessibility reviewer brief
-│   │   └── SKILL.md                   # Standalone & pipeline UX & accessibility review skill
-│   ├── approver/
-│   │   ├── AGENT-BRIEF.md             # Harness-neutral approval & proof gate brief
-│   │   ├── SKILL.md                   # Proof comment, Draft -> Ready, auto-merge/label & cleanup skill
-│   │   └── scripts/
-│   │       ├── evaluate_gate.py       # Gate decision & non-blocking evidence plan evaluator
-│   │       ├── publish_approval.py    # Proof comment, Draft -> Ready, --auto merge/label & cleanup
-│   │       └── upload_evidence.py     # Orphan-branch, custom-command & none asset uploader
-│   └── scaffold-feature/
-│       └── SKILL.md                   # Starter on-demand workflow skill
-├── scripts/
-│   └── session-start.sh               # Hook script invoked by hooks.json
+│   ├── factory/                       # End-to-end pipeline orchestrator
+│   ├── setup/                         # Repo scan & .factory/{config.json,check.sh}
+│   ├── ingest/                        # Lossless GitHub issue fetcher
+│   ├── intake/                        # Verification, dispositions, NEEDS-INFO & handoff
+│   ├── spec-writer/                   # EARS specs & Draft PR publisher
+│   ├── builder/                       # Worktree TDD builder, reviews & escalation
+│   ├── approver/                      # Proof upload, Draft -> Ready, gate & cleanup
+│   ├── review-code/                   # Standalone & pipeline code reviewer
+│   ├── review-security/               # Standalone & pipeline security reviewer
+│   ├── review-ui/                     # Standalone & pipeline UI reviewer
+│   └── review-ux/                     # Standalone & pipeline UX/accessibility reviewer
+├── tests/                             # Unit tests + skill/repo hygiene checks
+├── .github/
+│   ├── ISSUE_TEMPLATE/                # Bug report & feature request forms
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   └── workflows/ci.yml               # GitHub Actions CI matrix (Python 3.10, 3.12)
+├── LICENSE                            # MIT License
+├── CONTRIBUTING.md
+├── CODE_OF_CONDUCT.md
+├── SECURITY.md
+├── CHANGELOG.md
 └── README.md
 ```
 
-## Enabling the Starter Hook
+## Development & Verification
 
-The `session-bootstrap` hook in `hooks.json` is disabled by default (`"enabled": false`). To enable it, set `"enabled": true` in `hooks.json` and update `scripts/session-start.sh` to return valid protojson on `stdout`.
-
-## Adding MCP Servers (Optional)
-
-To expose MCP tools from this plugin, add a `mcp_config.json` file at the plugin root:
-
-```json
-{
-  "mcpServers": {
-    "my-server": {
-      "command": "node",
-      "args": ["./server.js"]
-    },
-    "remote-server": {
-      "url": "https://mcp.example.com/mcp"
-    }
-  }
-}
-```
-
-## Validate
+Run the full unit and hygiene test suite:
 
 ```bash
-agy plugin validate ./software-factory --strict
+python3 -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-## Load or Install
+Validate the plugin manifest strictly (when `agy` is installed):
 
-- **Register in place** by adding the parent directory to `~/.gemini/config/plugins.json` (global) or `.agents/plugins.json` (workspace):
+```bash
+agy plugin validate . --strict
+```
 
-  ```json
-  {
-    "entries": [
-      {
-        "path": "/Users/pratamaizzat/Project/personal/ai/plugins"
-      }
-    ]
-  }
-  ```
+See [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md), and [CHANGELOG.md](./CHANGELOG.md) for guidelines, vulnerability reporting, and release history.
 
-- **Install via CLI:**
+## License
 
-  ```bash
-  agy plugin install ./software-factory
-  ```
+Licensed under the [MIT License](./LICENSE).

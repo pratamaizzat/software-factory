@@ -13,7 +13,7 @@ Deterministically fetches and normalizes GitHub issues using [fetch_issues.py](.
 
 - **Read-only:** Never create, edit, or delete repository files.
 - **Direct or delegated:** Run directly in the current session, or delegate to a fast/lightweight subagent using [AGENT-BRIEF.md](./AGENT-BRIEF.md) when your host harness supports subagents (recommended when issues have many comments or to keep raw JSON out of the main thread).
-- **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your own `AGENTS.md` / `CLAUDE.md`.
+- **Host preferences:** Model and tool restrictions are intentionally kept out of this shared skill. Configure any host-specific model or tool preferences in your repository convention docs.
 
 ## Defaults
 
