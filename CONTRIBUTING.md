@@ -7,7 +7,7 @@ Thank you for your interest in contributing to **Software Factory**.
 - **Python** `>= 3.10` (standard library only — no third-party `pip` dependencies)
 - **Git**
 - **GitHub CLI (`gh`)** (authenticated for live integration workflows)
-- **Antigravity CLI (`agy`)** *(optional, for strict plugin manifest validation)*
+- **Antigravity CLI (`agy`)** and/or **Claude Code (`claude`)** *(optional, for strict plugin manifest validation)*
 
 ## Design Principles & Harness-Neutrality Contract
 
@@ -27,10 +27,11 @@ Run the full test suite (including skill and repository hygiene checks):
 python3 -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-If you have the Antigravity CLI installed, validate the plugin manifest strictly:
+If you have either CLI installed, validate the plugin manifests strictly. Keep the shared fields of `plugin.json` and `.claude-plugin/plugin.json` identical:
 
 ```bash
 agy plugin validate . --strict
+claude plugin validate . --strict
 ```
 
 ## Pull Request Workflow

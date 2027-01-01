@@ -1,0 +1,14 @@
+{
+  "name": "software-factory",
+  "description": "Harness-neutral GitHub issue-to-PR pipeline skills.",
+  "owner": {
+    "name": "pratamaizzat",
+    "url": "https://github.com/pratamaizzat"
+  },
+  "plugins": [
+    {
+      "name": "software-factory",
+      "source": "./"
+    }
+  ]
+}

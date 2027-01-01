@@ -83,12 +83,28 @@ To register the plugin in place, add its parent directory to `~/.gemini/config/p
 }
 ```
 
-### Other Agent Harnesses (Skills CLI, Claude Code, OpenAI Codex)
+### Claude Code
+
+Install from this repository's marketplace manifest:
+
+```text
+/plugin install software-factory --marketplace pratamaizzat/software-factory
+```
+
+Or load a local clone for one session:
+
+```bash
+claude --plugin-dir ./software-factory
+```
+
+Plugin skills are namespaced, so invoke them as `/software-factory:setup`, `/software-factory:factory`, `/software-factory:review-code`, and so on.
+
+### Other Agent Harnesses (Skills CLI, OpenAI Codex)
 
 All skills follow a harness-neutral pure-skills structure (minimal `name`/`description` frontmatter, vendor-free `AGENT-BRIEF.md`, stdlib-only Python scripts, and plain-chat checkpoints). Cross-harness packaging and live smoke testing are tracked in:
 
 - [#6](https://github.com/pratamaizzat/software-factory/issues/6) — `npx skills@latest add pratamaizzat/software-factory` packaging
-- [#7](https://github.com/pratamaizzat/software-factory/issues/7) — Claude Code and OpenAI Codex compatibility verification
+- [#7](https://github.com/pratamaizzat/software-factory/issues/7) — OpenAI Codex compatibility verification
 
 ## Quickstart
 
@@ -119,6 +135,7 @@ All skills follow a harness-neutral pure-skills structure (minimal `name`/`descr
 ```text
 software-factory/
 ├── plugin.json                        # Plugin manifest
+├── .claude-plugin/                    # Claude Code plugin & marketplace manifests
 ├── assets/
 │   └── logo.svg                       # Plugin icon
 ├── skills/
@@ -154,10 +171,11 @@ Run the full unit and hygiene test suite:
 python3 -m unittest discover -s tests -p "test_*.py" -v
 ```
 
-Validate the plugin manifest strictly (when `agy` is installed):
+Validate the plugin manifests strictly (when the matching CLI is installed):
 
 ```bash
 agy plugin validate . --strict
+claude plugin validate . --strict
 ```
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md), and [CHANGELOG.md](./CHANGELOG.md) for guidelines, vulnerability reporting, and release history.

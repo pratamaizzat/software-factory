@@ -63,6 +63,16 @@ class SkillAndRepoHygieneTests(unittest.TestCase):
         logo_path = REPO_ROOT / manifest["logo"]
         self.assertTrue(logo_path.is_file(), f"logo file not found: {logo_path}")
 
+    def test_plugin_manifests_stay_in_sync(self) -> None:
+        manifest = json.loads((REPO_ROOT / "plugin.json").read_text(encoding="utf-8"))
+        packaging = REPO_ROOT / ".claude-plugin"
+        other = json.loads((packaging / "plugin.json").read_text(encoding="utf-8"))
+        for key in manifest.keys() - {"logo"}:
+            self.assertEqual(other.get(key), manifest[key], f"manifest mismatch: {key}")
+
+        marketplace = json.loads((packaging / "marketplace.json").read_text(encoding="utf-8"))
+        self.assertEqual([p["name"] for p in marketplace["plugins"]], [manifest["name"]])
+
     def test_no_unused_starter_boilerplate_remains(self) -> None:
         for rel in ("hooks.json", "rules", "scripts", "skills/scaffold-feature"):
             self.assertFalse(
