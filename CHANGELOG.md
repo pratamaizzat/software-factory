@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - GitHub issue forms (`.github/ISSUE_TEMPLATE/bug_report.yml`, `feature_request.yml`, `config.yml`), PR template (`.github/PULL_REQUEST_TEMPLATE.md`), and GitHub Actions CI workflow (`.github/workflows/ci.yml`).
 - Plugin vector logo (`assets/logo.svg`) and expanded `plugin.json` metadata (`author`, `homepage`, `repository`, `logo`).
 - Automated skill and repository hygiene test suite (`tests/test_skill_hygiene.py`).
+- Claude Code packaging (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`) and install docs; skills are unchanged.
 
 ### Changed
 - Rewrote `README.md` with pipeline overview, Mermaid diagram, skills reference, prerequisites, quickstart, and generic installation paths.
